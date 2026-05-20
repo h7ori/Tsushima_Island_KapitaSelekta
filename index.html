@@ -1,0 +1,5103 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Tourism Hotspots & Access Network WebGIS for Tsushima Island." />
+  <title>Tsushima Tourism Hotspots & Access Network</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <style>
+    :root {
+      --bg: #02040a;
+      --sidebar-bg: #140a00;
+      --panel-bg: rgba(20,10,0,0.88);
+      --panel-border: rgba(184,146,42,0.22);
+      --accent: #e8c76a;
+      --accent2: #c8921e;
+      --accent-grad: linear-gradient(180deg, #f5d98a 0%, #c8921e 55%, #7a5400 100%);
+      --text: #f3e7c2;
+      --text-muted: #b8a36a;
+      --text-dim: #7a6030;
+      --border: rgba(184,146,42,0.18);
+      --hover: rgba(184,146,42,0.1);
+      --badge-bg: rgba(184,146,42,0.12);
+      --shadow: 0 4px 24px rgba(0,0,0,0.5);
+      --ls-screen-bg: radial-gradient(ellipse 180% 55% at 50% 100%, #2d1500 0%, #140a00 30%, #05080f 60%, #02040a 100%);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    /* Map loads under the falling loading curtain (not hidden — avoids blue flash) */
+    body:not(.tsushima-interactive) #layout {
+      pointer-events: none;
+    }
+    #layout {
+      display: flex;
+      height: 100%;
+      position: relative;
+      z-index: 1;
+    }
+    #layout.sidebar-hidden #sidebar { display: none; }
+
+    /* â”€â”€ SIDEBAR â”€â”€ */
+    #sidebar {
+      width: 320px;
+      max-width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      box-shadow: 4px 0 32px rgba(0,0,0,0.4);
+    }
+    .sidebar-header {
+      flex-shrink: 0;
+      padding: 16px 14px 10px;
+      background: linear-gradient(180deg,rgba(20,10,0,1) 0%,rgba(20,10,0,0.85) 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .sidebar-header h1 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+      background: var(--accent-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.3;
+    }
+    .sidebar-header .intro {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.5;
+    }
+    .sidebar-header .intro code {
+      font-size: 0.65rem;
+      background: rgba(184,146,42,0.1);
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(184,146,42,0.3) transparent;
+    }
+    .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(184,146,42,0.3); border-radius: 99px; }
+    .sidebar-footer {
+      flex-shrink: 0;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* â”€â”€ SHOW BUTTON â”€â”€ */
+    #btn-sidebar-hide {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(184,146,42,0.1);
+      cursor: pointer;
+      color: var(--accent);
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    #btn-sidebar-hide:hover { background: rgba(184,146,42,0.2); }
+    #btn-sidebar-show {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2000;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 12px 10px 12px 6px;
+      border: 1px solid var(--border);
+      border-left: none;
+      border-radius: 0 10px 10px 0;
+      background: var(--sidebar-bg);
+      box-shadow: 4px 0 12px rgba(0,0,0,.4);
+      cursor: pointer;
+      color: var(--accent);
+      writing-mode: vertical-lr;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #btn-sidebar-show:hover { background: rgba(184,146,42,0.1); }
+    #layout:not(.sidebar-hidden) #btn-sidebar-show { display: none; }
+
+    /* â”€â”€ MAP â”€â”€ */
+    #map { flex: 1; min-height: 240px; }
+
+    /* â”€â”€ PANELS â”€â”€ */
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    }
+    .panel-title {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .panel-title::before {
+      content: '';
+      display: inline-block;
+      width: 3px;
+      height: 12px;
+      background: var(--accent-grad);
+      border-radius: 2px;
+    }
+
+    /* â”€â”€ BASE LAYER TOGGLE â”€â”€ */
+    .layer-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 5px;
+    }
+    .layer-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.65rem;
+      font-weight: 500;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .layer-btn:hover { background: var(--hover); border-color: rgba(184,146,42,0.3); color: var(--text); }
+    .layer-btn.active {
+      background: rgba(184,146,42,0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 10px rgba(184,146,42,0.2);
+    }
+    .layer-btn .layer-icon { font-size: 1.3rem; line-height: 1; }
+
+    /* â”€â”€ OVERLAY TOGGLES â”€â”€ */
+    .overlay-list { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+    .overlay-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      transition: background 0.15s;
+      user-select: none;
+    }
+    .overlay-item:hover { background: var(--hover); color: var(--text); }
+    .overlay-item input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+    .overlay-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* â”€â”€ SEARCH â”€â”€ */
+    .search-wrap { position: relative; }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px; height: 14px;
+      opacity: 0.4;
+      pointer-events: none;
+      color: var(--accent);
+    }
+    #legend-search {
+      width: 100%;
+      padding: 7px 10px 7px 32px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-family: inherit;
+      outline: none;
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #legend-search::placeholder { color: var(--text-dim); }
+    #legend-search:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(184,146,42,0.15);
+    }
+    .search-hint { font-size: 0.65rem; color: var(--text-dim); margin: 5px 0 0; }
+
+    /* â”€â”€ AUTOCOMPLETE DROPDOWN â”€â”€ */
+    .ac-wrap { position: relative; }
+    #ac-list {
+      display: none;
+      position: fixed;
+      background: #140a00;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 9999;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+      max-height: 240px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(184,146,42,0.3) transparent;
+    }
+    #ac-list.open { display: block; }
+    .ac-group-label {
+      font-size: 0.55rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      padding: 7px 12px 3px;
+    }
+    .ac-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      transition: background 0.1s;
+    }
+    .ac-item:hover, .ac-item.ac-focused {
+      background: rgba(184,146,42,0.12);
+      color: var(--text);
+    }
+    .ac-item .ac-icon { font-size: 1rem; flex-shrink: 0; }
+    .ac-item .ac-label { flex: 1; min-width: 0; }
+    .ac-item .ac-label mark {
+      background: transparent;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .ac-item .ac-tag {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      font-family: ui-monospace, monospace;
+    }
+    .ac-correction {
+      padding: 6px 12px;
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      font-style: italic;
+    }
+    .ac-correction span { color: var(--accent); font-style: normal; font-weight: 600; }
+
+    /* â”€â”€ ROUTE PLANNER â”€â”€ */
+    .route-panel { overflow: visible; }
+    .route-fields {
+      display: grid;
+      gap: 8px;
+    }
+    .route-field {
+      position: relative;
+      display: grid;
+      gap: 4px;
+    }
+    .route-field label {
+      font-size: 0.58rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .route-input {
+      width: 100%;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-family: inherit;
+      outline: none;
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+    }
+    .route-input::placeholder { color: var(--text-dim); }
+    .route-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(184,146,42,0.13);
+    }
+    .route-suggest-list {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      max-height: 190px;
+      overflow-y: auto;
+      background: #140a00;
+      border: 1px solid var(--panel-border);
+      border-radius: 9px;
+      z-index: 7000;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+    }
+    .route-suggest-list.open { display: block; }
+    .route-suggest-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .route-suggest-item:hover,
+    .route-suggest-item.route-focused {
+      background: rgba(184,146,42,0.12);
+      color: var(--text);
+    }
+    .route-suggest-icon {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+    }
+    .route-suggest-text { min-width: 0; flex: 1; }
+    .route-suggest-name {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .route-suggest-type {
+      display: block;
+      margin-top: 1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.58rem;
+      color: var(--text-dim);
+    }
+    .route-action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .route-action-grid .route-primary,
+    .route-action-grid .route-secondary {
+      grid-column: span 2;
+    }
+    .route-mini-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .route-btn {
+      min-height: 32px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-muted);
+      background: rgba(255,255,255,0.04);
+      transition: opacity 0.15s, transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .route-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(184,146,42,0.35);
+      color: var(--text);
+      background: var(--hover);
+    }
+    .route-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .route-primary {
+      background: var(--accent-grad);
+      color: #fff;
+      border: none;
+    }
+    .route-secondary {
+      background: #7a5400;
+      color: #fff;
+      border: none;
+    }
+    .route-summary {
+      min-height: 26px;
+      margin-top: 8px;
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      line-height: 1.45;
+    }
+    .route-alt-list {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .route-alt-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+    }
+    .route-alt-item.active {
+      border-color: var(--accent);
+      background: rgba(184,146,42,0.13);
+      color: var(--text);
+    }
+    .route-alt-title {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .route-alt-meta {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.6rem;
+      color: var(--text-dim);
+    }
+    .route-alt-badge {
+      flex-shrink: 0;
+      font-size: 0.56rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .route-endpoint-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 800;
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .route-endpoint-marker.start { background: #22c55e; }
+    .route-endpoint-marker.end { background: #ef4444; }
+
+    /* â”€â”€ FILTER CARD â”€â”€ */
+    .filter-card {
+      background: rgba(56, 189, 248, 0.03);
+      border: 1px solid rgba(56, 189, 248, 0.1);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+    }
+    .filter-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .filter-actions button {
+      flex: 1;
+      padding: 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-apply { background: var(--accent); color: #000; border: none !important; }
+    .btn-apply:hover { opacity: 0.9; }
+    .btn-reset { background: transparent; color: var(--text-muted); }
+    .btn-reset:hover { background: var(--hover); color: var(--text); }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.03);
+    }
+    .pill.active { background: var(--accent); color: #000; border-color: var(--accent); }
+    .pill:hover:not(.active) { border-color: var(--accent); }
+
+    /* â”€â”€ LEGEND SCROLL AREA â”€â”€ */
+    #legend-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .legend-section {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .legend-section.hidden-by-search { display: none; }
+    .legend-section-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      background: rgba(184,146,42,0.05);
+      border-bottom: 1px solid var(--border);
+    }
+    .legend-section.collapsed .legend-section-head { border-bottom: none; }
+    .legend-section.collapsed .legend-items { display: none; }
+    .section-collapse-btn {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px;
+      padding: 0;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .section-collapse-btn:hover { background: rgba(184,146,42,0.1); color: var(--accent); }
+    .section-collapse-btn svg { width: 14px; height: 14px; transition: transform 0.2s; }
+    .legend-section.collapsed .section-collapse-btn svg { transform: rotate(-90deg); }
+    .legend-section-head label {
+      display: flex; align-items: center; gap: 7px;
+      cursor: pointer; flex: 1; margin: 0;
+      font-size: 0.75rem; font-weight: 600;
+      color: var(--text);
+    }
+    .legend-section-head input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--accent); flex-shrink: 0; }
+    .section-count {
+      font-size: 0.6rem; font-weight: 600;
+      color: var(--accent);
+      background: var(--badge-bg);
+      border: 1px solid rgba(184,146,42,0.2);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .legend-items { padding: 4px 6px 6px; display: flex; flex-direction: column; gap: 1px; }
+    .legend-item {
+      display: flex; align-items: center; gap: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      transition: background 0.12s;
+    }
+    .legend-item:hover { background: var(--hover); color: var(--text); }
+    .legend-item.hidden-by-search { display: none !important; }
+    .legend-item input[type=checkbox] { width: 13px; height: 13px; accent-color: var(--accent); flex-shrink: 0; }
+    .legend-symbol {
+      width: 24px; height: 24px;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.95rem; line-height: 1;
+      background: rgba(255,255,255,0.05);
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    .legend-item .item-text { flex: 1; min-width: 0; }
+    .legend-item .item-tag {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      font-family: ui-monospace, monospace;
+      max-width: 40%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* â”€â”€ STATUS BAR â”€â”€ */
+    #status {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      padding: 6px 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #status::before { content: 'â—'; color: var(--accent); font-size: 0.5rem; }
+
+    /* â”€â”€ POI MARKERS â”€â”€ */
+    .leaflet-div-icon.poi-map-symbol { background: transparent !important; border: none !important; }
+    .poi-map-symbol-inner {
+      display: flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px;
+      font-size: 1rem; line-height: 1;
+      background: rgba(20,10,0,0.9);
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 0 2px rgba(184,146,42,0.3);
+      border: 1px solid rgba(184,146,42,0.4);
+      transform-origin: center bottom;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .leaflet-marker-icon.poi-result-expanded {
+      z-index: 1200 !important;
+    }
+    .leaflet-marker-icon.poi-result-expanded .poi-map-symbol-inner {
+      transform: scale(1.45);
+      border-color: var(--accent);
+      box-shadow:
+        0 8px 18px rgba(0,0,0,0.55),
+        0 0 0 3px rgba(184,146,42,0.45),
+        0 0 24px rgba(184,146,42,0.55);
+    }
+
+    /* â”€â”€ POPUPS â”€â”€ */
+    .leaflet-popup-content-wrapper {
+      background: #140a00 !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px !important;
+      color: var(--text) !important;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+    }
+    .leaflet-popup-tip { background: #140a00 !important; }
+    .leaflet-popup-content .popup-head {
+      font-size: 0.62rem; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 4px; font-weight: 600;
+    }
+    .leaflet-popup-content .popup-type-line {
+      font-size: 0.8rem; color: var(--text);
+      font-weight: 600; margin-bottom: 5px; line-height: 1.35;
+    }
+    .leaflet-popup-content .popup-name {
+      font-size: 0.95rem; color: #fff5cc;
+      margin-bottom: 7px; line-height: 1.35;
+    }
+    .leaflet-popup-content .popup-extra {
+      font-size: 0.75rem; color: var(--text-muted); margin: 3px 0;
+    }
+    .leaflet-popup-content .popup-extra em {
+      color: var(--accent); font-style: normal; font-weight: 600;
+    }
+    .leaflet-popup-content .popup-raw {
+      margin-top: 8px; padding-top: 7px;
+      border-top: 1px solid var(--border);
+      font-size: 0.65rem; color: var(--text-dim); line-height: 1.5;
+    }
+    .leaflet-popup-content .popup-raw code {
+      font-size: 0.62rem;
+      background: rgba(184,146,42,0.1);
+      color: var(--accent);
+      padding: 1px 4px; border-radius: 3px;
+    }
+    .poi-tooltip {
+      background: #140a00 !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
+      font-size: 0.74rem !important;
+      font-weight: 600 !important;
+      padding: 5px 10px !important;
+      border-radius: 8px !important;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+
+    /* â”€â”€ LEAFLET DARK CONTROLS â”€â”€ */
+    .leaflet-bar a {
+      background: #140a00 !important;
+      border-color: var(--border) !important;
+      color: var(--text) !important;
+    }
+    .leaflet-bar a:hover { background: rgba(184,146,42,0.15) !important; color: var(--accent) !important; }
+    .leaflet-control-attribution {
+      background: rgba(20,10,0,0.85) !important;
+      color: var(--text-dim) !important;
+    }
+    .leaflet-control-attribution a { color: var(--accent) !important; }
+
+    @media (max-width: 720px) {
+      #layout { flex-direction: column; }
+      #sidebar { width: 100%; height: 50vh; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    /* â”€â”€ STATS PANEL â”€â”€ */
+    .stats-total {
+      text-align: center;
+      padding: 8px 0 10px;
+    }
+    .stats-total-num {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: var(--accent-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .stats-total-label {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 3px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+      transition: background 0.15s;
+    }
+    .stat-card:hover { background: var(--hover); }
+    .stat-card .stat-icon { font-size: 1.2rem; line-height: 1; flex-shrink: 0; }
+    .stat-card .stat-info { min-width: 0; flex: 1; overflow: hidden; }
+    .stat-card .stat-num {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+    .stat-card .stat-label {
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .stat-card { cursor: pointer; transition: all 0.2s; }
+    .stat-card.stat-active {
+      background: rgba(184,146,42,0.18);
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(184,146,42,0.25);
+    }
+    .stat-card.stat-active .stat-num { color: var(--accent); }
+    
+    /* â”€â”€ ACTION BUTTONS ROW â”€â”€ */
+    .filter-action-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .btn-apply {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border: none;
+      border-radius: 50px;
+      background: var(--accent-grad);
+      color: #fff;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-apply:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-reset {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-reset:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+    .legend-accordion-toggle {
+      flex: 1;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      padding: 7px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .legend-accordion-toggle:hover { color: var(--accent); border-color: rgba(184,146,42,0.3); background: var(--hover); }
+    .legend-accordion-toggle.open { color: var(--accent); border-color: var(--accent); background: rgba(184,146,42,0.08); }
+    .legend-accordion-toggle .acc-arrow { transition: transform 0.2s; font-size: 0.65rem; }
+    .legend-accordion-toggle.open .acc-arrow { transform: rotate(180deg); }
+    #legend-detail-wrap { display: none; margin-top: 8px; }
+    #legend-detail-wrap.open { display: block; }
+    
+    #stat-reset {
+      display: none;
+      width: 100%;
+      margin-top: 8px;
+      padding: 6px;
+      font-size: 0.68rem;
+      font-family: inherit;
+      font-weight: 600;
+      border: 1px solid rgba(184,146,42,0.4);
+      border-radius: 8px;
+      background: rgba(184,146,42,0.1);
+      color: var(--accent);
+      cursor: pointer;
+      transition: background 0.15s;
+      letter-spacing: 0.02em;
+    }
+    #stat-reset:hover { background: rgba(184,146,42,0.22); }
+    #stat-reset.visible { display: block; }
+
+    /* â”€â”€ NAVIGATION POPUP BUTTONS â”€â”€ */
+    .popup-nav-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .popup-nav-btn {
+      flex: 1;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 7px 6px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .popup-nav-btn:hover { opacity: 0.85; transform: translateY(-1px); }
+    .popup-nav-btn.btn-route {
+      background: var(--accent-grad);
+      color: #fff;
+    }
+    .popup-nav-btn.btn-gmap {
+      background: #7a5400;
+      color: #fff;
+    }
+
+    /* â”€â”€ LOCATE ME CONTROL â”€â”€ */
+    .leaflet-control-locate a {
+      font-size: 1.1rem !important;
+      line-height: 30px !important;
+    }
+    .user-location-marker {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #e8c76a;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 4px rgba(184,146,42,0.35), 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    /* â”€â”€ WEATHER WIDGET â”€â”€ */
+    #weather-widget {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 3000;
+      width: 240px;
+      background: rgba(20, 10, 0, 0.88);
+      border: 1px solid rgba(184,146,42,0.22);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(184,146,42,0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text);
+      overflow: hidden;
+      transition: width 0.3s ease, height 0.3s ease;
+    }
+    #weather-widget.minimized {
+      width: 200px;
+    }
+    #weather-widget-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 0;
+    }
+    #weather-widget-header .ww-location {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    #weather-widget-minimize {
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(184,146,42,0.2);
+      background: rgba(184,146,42,0.07);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.75rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    #weather-widget-minimize:hover { background: rgba(184,146,42,0.2); color: var(--accent); }
+    /* Full view */
+    #weather-full {
+      padding: 6px 14px 14px;
+    }
+    #weather-widget.minimized #weather-full { display: none; }
+    .ww-time-block {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      margin: 4px 0 2px;
+    }
+    .ww-time {
+      font-size: 1.9rem;
+      font-weight: 700;
+      background: var(--accent-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .ww-ampm {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      align-self: flex-end;
+      margin-bottom: 3px;
+    }
+    .ww-date {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .ww-divider {
+      height: 1px;
+      background: rgba(184,146,42,0.1);
+      margin: 0 0 10px;
+    }
+    .ww-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .ww-emoji {
+      font-size: 2.2rem;
+      line-height: 1;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+    }
+    .ww-temp-block .ww-temp {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #fff5cc;
+      line-height: 1;
+    }
+    .ww-temp-block .ww-desc {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      text-transform: capitalize;
+    }
+    .ww-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .ww-stat {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(184,146,42,0.09);
+      border-radius: 8px;
+      padding: 5px 8px;
+    }
+    .ww-stat-label {
+      font-size: 0.55rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+    .ww-stat-value {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    /* Minimized pill view */
+    #weather-mini {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 10px;
+      gap: 8px;
+    }
+    #weather-widget.minimized #weather-mini { display: flex; }
+    .ww-mini-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ww-mini-emoji { font-size: 1.2rem; line-height: 1; }
+    .ww-mini-temp { font-size: 0.9rem; font-weight: 700; color: #fff5cc; }
+    .ww-mini-time {
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--accent-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .ww-loading {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 8px 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .ww-loading::before {
+      content: '';
+      width: 10px; height: 10px;
+      border: 2px solid rgba(184,146,42,0.3);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: ww-spin 0.8s linear infinite;
+    }
+    @keyframes ww-spin { to { transform: rotate(360deg); } }
+
+    /* â”€â”€ MARKER CLUSTER CUSTOM STYLE â”€â”€ */
+    .marker-cluster {
+      background: rgba(20, 10, 0, 0.82);
+      border: 2px solid rgba(184,146,42,0.55);
+      backdrop-filter: blur(6px);
+    }
+    .marker-cluster div {
+      background: rgba(184,146,42,0.18);
+      color: #f3e7c2;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .marker-cluster-small  { background: rgba(20,10,0,0.82); border-color: rgba(184,146,42,0.5); }
+    .marker-cluster-small div  { background: rgba(184,146,42,0.2); }
+    .marker-cluster-medium { background: rgba(20,10,0,0.85); border-color: rgba(212,96,122,0.6); }
+    .marker-cluster-medium div { background: rgba(212,96,122,0.22); }
+    .marker-cluster-large  { background: rgba(20,10,0,0.88); border-color: rgba(212,96,122,0.6); }
+    .marker-cluster-large div  { background: rgba(212,96,122,0.22); }
+
+    /* â”€â”€ WIKIPEDIA LINK â”€â”€ */
+    .popup-wiki-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 10px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(184,146,42,0.25);
+      background: rgba(184,146,42,0.07);
+      color: var(--accent);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .popup-wiki-link:hover {
+      background: rgba(184,146,42,0.16);
+      border-color: rgba(184,146,42,0.5);
+      text-decoration: none;
+    }
+    /* â”€â”€ MUSIC PLAYER â”€â”€ */
+    #music-player {
+      position: fixed;
+      bottom: 20px;
+      right: 16px;
+      z-index: 3000;
+      width: 280px;
+      background: rgba(18, 8, 0, 0.92);
+      border: 1px solid rgba(184,146,42,0.22);
+      border-radius: 18px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.65), 0 0 0 1px rgba(184,146,42,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text);
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+      user-select: none;
+    }
+    #music-player.mp-minimized {
+      width: 200px;
+      border-radius: 16px;
+    }
+
+    /* Header bar */
+    #mp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 6px;
+      gap: 6px;
+    }
+    #mp-header-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    /* Album art */
+    .mp-art-wrap {
+      position: relative;
+      width: 42px; height: 42px;
+      flex-shrink: 0;
+    }
+    .mp-art-wrap img {
+      width: 42px; height: 42px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(184,146,42,0.25);
+      display: block;
+    }
+    .mp-art-spin-ring {
+      position: absolute;
+      inset: -3px;
+      border-radius: 11px;
+      border: 2px solid transparent;
+      border-top-color: var(--accent);
+      border-right-color: rgba(212,96,122,0.5);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .mp-art-spin-ring.spinning {
+      opacity: 1;
+      animation: mp-spin 1.8s linear infinite;
+    }
+    @keyframes mp-spin { to { transform: rotate(360deg); } }
+    #mp-title-wrap { min-width: 0; flex: 1; }
+    #mp-album-label {
+      font-size: 0.52rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    #mp-header-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .mp-hbtn {
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(184,146,42,0.18);
+      background: rgba(184,146,42,0.06);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.7rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mp-hbtn:hover { background: rgba(184,146,42,0.18); color: var(--accent); }
+
+    /* Full player body */
+    #mp-body {
+      padding: 0 14px 14px;
+    }
+    #music-player.mp-minimized #mp-body { display: none; }
+    #music-player.mp-minimized #mp-header { display: none; }
+
+    /* Hidden YouTube iframe */
+    #mp-yt-container {
+      width: 200px; height: 200px;
+      overflow: hidden;
+      position: absolute;
+      left: -9999px;
+      top: -9999px;
+      opacity: 0.01;
+      pointer-events: none;
+    }
+
+    /* Track info */
+    #mp-track-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff5cc;
+      margin: 4px 0 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #mp-track-index {
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    /* Waveform animation */
+    #mp-wave {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 22px;
+      margin-bottom: 8px;
+      opacity: 0.5;
+    }
+    #mp-wave.playing { opacity: 1; }
+    .mp-bar {
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent-grad);
+      animation: mp-wave-idle 1.2s ease-in-out infinite;
+    }
+    #mp-wave.playing .mp-bar { animation: mp-wave-play 0.8s ease-in-out infinite; }
+    .mp-bar:nth-child(1) { animation-delay: 0s; height: 6px; }
+    .mp-bar:nth-child(2) { animation-delay: 0.1s; height: 14px; }
+    .mp-bar:nth-child(3) { animation-delay: 0.2s; height: 20px; }
+    .mp-bar:nth-child(4) { animation-delay: 0.3s; height: 12px; }
+    .mp-bar:nth-child(5) { animation-delay: 0.15s; height: 18px; }
+    .mp-bar:nth-child(6) { animation-delay: 0.25s; height: 8px; }
+    .mp-bar:nth-child(7) { animation-delay: 0.05s; height: 16px; }
+    .mp-bar:nth-child(8) { animation-delay: 0.35s; height: 10px; }
+    @keyframes mp-wave-idle {
+      0%, 100% { transform: scaleY(0.4); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes mp-wave-play {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+
+    /* Progress bar */
+    #mp-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    #mp-time-cur, #mp-time-dur {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    #mp-seek {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      outline: none;
+      cursor: pointer;
+    }
+    #mp-seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 6px rgba(184,146,42,0.6);
+    }
+
+    /* Controls */
+    #mp-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mp-btn {
+      display: flex; align-items: center; justify-content: center;
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: 50%;
+      transition: color 0.15s, transform 0.1s, background 0.15s;
+      flex-shrink: 0;
+    }
+    .mp-btn:hover { color: var(--text); }
+    .mp-btn:hover:not(#mp-btn-play) { transform: scale(1.15); }
+    .mp-btn svg { display: block; }
+    #mp-btn-play {
+      width: 44px; height: 44px;
+      background: var(--accent-grad);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(184,146,42,0.4);
+    }
+    #mp-btn-play:hover { opacity: 0.9; transform: scale(1.06); }
+
+    /* Volume */
+    #mp-vol-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    #mp-vol-icon { font-size: 0.85rem; flex-shrink: 0; color: var(--text-muted); cursor: pointer; }
+    #mp-vol {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 3px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      outline: none;
+      cursor: pointer;
+    }
+    #mp-vol::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent2);
+      cursor: pointer;
+    }
+
+    /* Track list */
+    #mp-tracklist-wrap {
+      border-top: 1px solid rgba(184,146,42,0.1);
+      padding-top: 8px;
+    }
+    #mp-tracklist-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.6rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 2px 0 6px;
+      background: none;
+      border: none;
+      width: 100%;
+      font-family: inherit;
+    }
+    #mp-tracklist-toggle:hover { color: var(--accent); }
+    #mp-tracklist-toggle .tl-arrow { transition: transform 0.2s; font-size: 0.65rem; }
+    #mp-tracklist-toggle.open .tl-arrow { transform: rotate(180deg); }
+    #mp-tracklist {
+      display: none;
+      max-height: 180px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(184,146,42,0.3) transparent;
+    }
+    #mp-tracklist.open { display: block; }
+    #mp-tracklist::-webkit-scrollbar { width: 4px; }
+    #mp-tracklist::-webkit-scrollbar-thumb { background: rgba(184,146,42,0.3); border-radius: 99px; }
+    .mp-track-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      transition: background 0.12s;
+    }
+    .mp-track-item:hover { background: rgba(184,146,42,0.08); color: var(--text); }
+    .mp-track-item.mp-active {
+      background: rgba(184,146,42,0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .mp-track-num {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      width: 48px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .mp-track-item.mp-active .mp-track-num { color: var(--accent); }
+    .mp-track-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    #mp-mini {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 10px;
+      gap: 8px;
+    }
+    #music-player.mp-minimized #mp-mini { display: flex; }
+    .mp-mini-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    #mp-mini-art {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid rgba(184,146,42,0.3);
+      flex-shrink: 0;
+    }
+    #mp-mini-title { flex: 1; min-width: 0; font-size: 0.68rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff5cc; }
+    #mp-mini-play {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent-grad);
+      color: #fff;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    #mp-mini-expand {
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(184,146,42,0.2);
+      background: rgba(184,146,42,0.07);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.75rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    #mp-mini-expand:hover { background: rgba(184,146,42,0.2); color: var(--accent); }
+
+    /* â”€â”€ LOADING SCREEN (single full-screen panel) â”€â”€ */
+    #ls-curtain {
+      position: fixed; inset: 0;
+      z-index: 9998;
+      overflow: hidden;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: layout style paint;
+      isolation: isolate;
+      background: transparent;
+    }
+    #ls-curtain::before {
+      content: '';
+      position: absolute; inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: var(--ls-screen-bg);
+      background-color: #02040a;
+    }
+    #ls-curtain.ls-frozen .ls-petal { animation-play-state: paused; }
+    #ls-curtain.ls-falling::before,
+    #ls-curtain.ls-falling .ls-inner,
+    #ls-curtain.ls-falling #ls-petals-layer {
+      animation: ls-bg-fall 2.35s cubic-bezier(0.36, 0, 0.22, 1) forwards;
+      will-change: transform, opacity;
+    }
+    #ls-curtain.ls-falling .ls-mist,
+    #ls-curtain.ls-falling .ls-star { animation-play-state: paused; }
+    #ls-curtain.ls-falling .ls-torii { animation: none; }
+    #ls-curtain.ls-falling .ls-content > * {
+      animation: ls-ui-fall 2.35s cubic-bezier(0.36, 0, 0.22, 1) forwards;
+      will-change: transform, opacity;
+    }
+    @keyframes ls-bg-fall {
+      0%   { transform: translate3d(0, 0, 0); opacity: 1; }
+      100% { transform: translate3d(var(--fall-drift, 0px), 118vh, 0); opacity: 0; }
+    }
+    @keyframes ls-ui-fall {
+      0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(var(--fall-drift, 0px), 118vh, 0) rotate(var(--fall-rot, 6deg)); opacity: 0; }
+    }
+
+    .ls-inner {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    /* Stars */
+    #ls-stars { position:absolute; inset:0; pointer-events:none; }
+    .ls-star {
+      position: absolute;
+      border-radius: 50%;
+      background: #fff;
+      animation: ls-twinkle 2.5s ease-in-out infinite;
+    }
+    @keyframes ls-twinkle {
+      0%,100% { opacity: 0.2; transform: scale(1); }
+      50%      { opacity: 0.9; transform: scale(1.4); }
+    }
+
+    /* Mist */
+    .ls-mist {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      pointer-events: none; border-radius: 50%;
+    }
+    .ls-mist-1 {
+      height: 30vh;
+      background: radial-gradient(ellipse 140% 100% at 50% 100%, rgba(60,35,5,0.45) 0%, transparent 70%);
+      animation: ls-drift 9s ease-in-out infinite;
+    }
+    .ls-mist-2 {
+      height: 20vh;
+      background: radial-gradient(ellipse 120% 100% at 40% 100%, rgba(20,12,2,0.55) 0%, transparent 70%);
+      animation: ls-drift 13s ease-in-out infinite reverse;
+    }
+    @keyframes ls-drift { 0%,100%{transform:translateX(-4%)}50%{transform:translateX(4%)} }
+
+    /* Torii silhouette */
+    .ls-torii {
+      position: absolute; bottom: 0; left: 50%;
+      transform: translateX(-50%);
+      opacity: 0.12; pointer-events: none;
+    }
+
+    /* Sakura petals — inside curtain (moves as one GPU layer) */
+    #ls-petals-layer {
+      position: absolute; inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ls-petal {
+      position: absolute;
+      top: 0;
+      left: var(--petal-x, 50%);
+      color: #d4607a;
+      font-size: var(--petal-size, 12px);
+      line-height: 1;
+      opacity: 0;
+      animation: ls-petal-fall linear infinite;
+      animation-duration: var(--petal-dur, 9s);
+      animation-delay: var(--petal-delay, 0s);
+      animation-fill-mode: both;
+      user-select: none;
+      will-change: transform, opacity;
+    }
+    @keyframes ls-petal-fall {
+      0%   { transform: translate3d(0, -20vh, 0) rotate(0deg); opacity: 0; }
+      3%   { opacity: var(--petal-opacity, 0.5); }
+      92%  { opacity: calc(var(--petal-opacity, 0.5) * 0.75); }
+      100% { transform: translate3d(var(--petal-drift, 36px), 115vh, 0) rotate(720deg); opacity: 0; }
+    }
+
+    /* Main content */
+    .ls-content {
+      position: absolute; inset: 0;
+      z-index: 8;
+      text-align: center; padding: 0 24px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px;
+      font-family: 'Inter', system-ui, sans-serif;
+      color: #e8d5a3;
+      pointer-events: none;
+    }
+    #ls-curtain.ls-falling .ls-content { z-index: 10; pointer-events: none; }
+    .ls-content > * { pointer-events: none; }
+
+
+    /* Mon / kamon */
+    .ls-mon { margin-bottom: 4px; }
+    .ls-mon svg { width: 52px; height: 52px; opacity: 0.85; }
+
+    /* Kanji */
+    .ls-kanji {
+      font-size: clamp(1rem, 2vw, 1.15rem);
+      letter-spacing: 0.6em;
+      color: #b8922a;
+      text-transform: uppercase;
+      font-weight: 400;
+      margin-bottom: -8px;
+    }
+
+    /* Main title */
+    .ls-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(3.2rem, 8vw, 6rem);
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: 0.18em;
+      background: linear-gradient(180deg, #f5d98a 0%, #c8921e 55%, #7a5400 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 28px rgba(210,155,30,0.45));
+      animation: ls-title-in 1.2s ease-out both;
+    }
+    @keyframes ls-title-in {
+      from { opacity:0; transform: translateY(18px) scale(0.96); }
+      to   { opacity:1; transform: none; }
+    }
+
+    /* Decorative divider */
+    .ls-divider {
+      display: flex; align-items: center; gap: 10px;
+      color: #7a5a1a; font-size: 0.75rem; width: 260px;
+    }
+    .ls-divider span { flex:1; height:1px; background: linear-gradient(90deg, transparent, #7a5a1a); }
+    .ls-divider span:last-child { background: linear-gradient(90deg, #7a5a1a, transparent); }
+
+    /* Subtitle */
+    .ls-sub {
+      margin: 0;
+      font-size: clamp(0.7rem, 1.5vw, 0.85rem);
+      color: #9a7d3a;
+      letter-spacing: 0.08em;
+      max-width: 340px;
+    }
+
+    /* Stats */
+    .ls-stats {
+      display: flex; align-items: center; gap: 18px;
+      margin: 4px 0;
+    }
+    .ls-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .ls-stat-n {
+      font-family: Georgia, serif;
+      font-size: 1.55rem; font-weight: 700;
+      color: #e8c76a;
+      line-height: 1;
+    }
+    .ls-stat-l { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.12em; color: #7a6030; }
+    .ls-stat-sep { color: #5a4010; font-size: 1.2rem; }
+
+    /* Enter button */
+    #ls-enter-btn {
+      pointer-events: auto;
+      margin-top: 8px;
+      padding: 13px 36px;
+      background: transparent;
+      border: 1px solid #b8922a;
+      border-radius: 2px;
+      color: #e8c76a;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.25s;
+      box-shadow: 0 0 20px rgba(184,146,42,0.15), inset 0 0 20px rgba(184,146,42,0.05);
+    }
+    #ls-enter-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(184,146,42,0.12) 50%, transparent 100%);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+    #ls-enter-btn:hover { border-color: #e8c76a; color: #fff5cc; box-shadow: 0 0 30px rgba(232,199,106,0.25); }
+    #ls-enter-btn:hover::before { transform: translateX(100%); }
+    #ls-enter-btn:active { transform: scale(0.97); }
+
+    /* Footer label */
+    .ls-footer {
+      font-size: 0.56rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #4a3a18;
+      margin-top: -6px;
+    }
+
+    /* Sakura canvas transition — between decor and text */
+    #ls-sakura-transition {
+      position: absolute; inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+    }
+    #ls-sakura-transition.ls-sakura-active {
+      opacity: 1;
+      visibility: visible;
+    }
+    #ls-sakura-transition.ls-sakura-fade {
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #ls-sakura-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transform: translateZ(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- â•â•â• LOADING SCREEN â•â•â• -->
+  <div id="ls-curtain">
+  <div id="ls-petals-layer" aria-hidden="true"></div>
+  <div class="ls-inner" id="ls-inner-src">
+      <div id="ls-stars"></div>
+      <div class="ls-mist ls-mist-1"></div>
+      <div class="ls-mist ls-mist-2"></div>
+      <!-- Torii gate SVG silhouette -->
+      <div class="ls-torii">
+        <svg width="320" height="280" viewBox="0 0 320 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Kasagi (top beam) -->
+          <rect x="0" y="30" width="320" height="18" rx="2" fill="#c8921e"/>
+          <!-- Nuki (second beam) -->
+          <rect x="30" y="80" width="260" height="12" rx="2" fill="#c8921e"/>
+          <!-- Left pillar -->
+          <rect x="55" y="80" width="16" height="200" rx="2" fill="#c8921e"/>
+          <!-- Right pillar -->
+          <rect x="249" y="80" width="16" height="200" rx="2" fill="#c8921e"/>
+          <!-- Left sode (side beams angled) -->
+          <path d="M0 48 L55 30" stroke="#c8921e" stroke-width="6" stroke-linecap="round"/>
+          <path d="M320 48 L265 30" stroke="#c8921e" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </div>
+  </div>
+  <div id="ls-sakura-transition" aria-hidden="true">
+    <canvas id="ls-sakura-canvas" aria-hidden="true"></canvas>
+  </div>
+  <div class="ls-content">
+        <!-- Mon (Kikumon) -->
+        <div class="ls-mon">
+          <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="50" r="44" stroke="#b8922a" stroke-width="1.5"/>
+            <circle cx="50" cy="50" r="12" stroke="#b8922a" stroke-width="1.5"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke="#b8922a" stroke-width="1"/>
+            <line x1="6" y1="50" x2="94" y2="50" stroke="#b8922a" stroke-width="1"/>
+            <line x1="18" y1="18" x2="82" y2="82" stroke="#b8922a" stroke-width="1"/>
+            <line x1="82" y1="18" x2="18" y2="82" stroke="#b8922a" stroke-width="1"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke="#b8922a" stroke-width="1" transform="rotate(22.5 50 50)"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke="#b8922a" stroke-width="1" transform="rotate(67.5 50 50)"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke="#b8922a" stroke-width="1" transform="rotate(112.5 50 50)"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke="#b8922a" stroke-width="1" transform="rotate(157.5 50 50)"/>
+          </svg>
+        </div>
+        <div class="ls-kanji">対 馬 島</div>
+        <h1 class="ls-title">TSUSHIMA</h1>
+        <div class="ls-divider"><span></span>⋆<span></span></div>
+        <p class="ls-sub">Tourism Hotspots &amp; Access Network — WebGIS</p>
+        <div class="ls-stats">
+          <div class="ls-stat"><span class="ls-stat-n">8,164</span><span class="ls-stat-l">Features</span></div>
+          <div class="ls-stat-sep">·</div>
+          <div class="ls-stat"><span class="ls-stat-n">110</span><span class="ls-stat-l">Tourism</span></div>
+          <div class="ls-stat-sep">·</div>
+          <div class="ls-stat"><span class="ls-stat-n">230</span><span class="ls-stat-l">Facilities</span></div>
+        </div>
+        <button id="ls-enter-btn">探索対馬 &nbsp;—&nbsp; EXPLORE THE ISLAND</button>
+        <div class="ls-footer">Tsushima Island · Nagasaki Prefecture · Japan</div>
+  </div>
+  </div>
+
+  <!-- ═══ END LOADING SCREEN ═══ -->
+
+  <div id="layout">
+    <button type="button" id="btn-sidebar-show" aria-controls="sidebar" aria-label="Show filter panel">Filters</button>
+    <aside id="sidebar" aria-label="Map filter panel">
+
+      <!-- HEADER -->
+      <div class="sidebar-header">
+        <div class="sidebar-header-row">
+          <h1>🗾 Tsushima Tourism Map</h1>
+          <button type="button" id="btn-sidebar-hide" aria-label="Hide panel">Hide</button>
+        </div>
+        <p class="intro">Theme: Tourism Hotspots &amp; Access Network &middot; OSM data: <code>poi_tsushima.geojson</code> + <code>tsushima_access_network.geojson</code></p>
+      </div>
+
+      <!-- SCROLLABLE BODY -->
+      <div class="sidebar-scroll">
+
+      <!-- SEARCH BAR (top) -->
+        <div class="ac-wrap">
+          <input type="text" id="legend-search" class="filter-search-input" placeholder="🔍 Search tourism or access place…" autocomplete="off" spellcheck="false" />
+          <div id="ac-list" role="listbox" aria-label="Suggestions"></div>
+        </div>
+
+        <!-- ROUTE PLANNER -->
+        <div class="panel route-panel" id="route-panel">
+          <div class="panel-title">Route Planner</div>
+          <div class="route-fields">
+            <div class="route-field">
+              <label for="route-start-input">From</label>
+              <input type="text" id="route-start-input" class="route-input" placeholder="Choose start place" autocomplete="off" spellcheck="false" />
+              <div id="route-start-list" class="route-suggest-list" role="listbox" aria-label="Start place suggestions"></div>
+            </div>
+            <div class="route-field">
+              <label for="route-end-input">To</label>
+              <input type="text" id="route-end-input" class="route-input" placeholder="Choose destination" autocomplete="off" spellcheck="false" />
+              <div id="route-end-list" class="route-suggest-list" role="listbox" aria-label="Destination suggestions"></div>
+            </div>
+          </div>
+          <div class="route-mini-actions">
+            <button type="button" class="route-btn" id="route-swap">↕ Swap</button>
+            <button type="button" class="route-btn" id="route-clear">✕ Clear</button>
+          </div>
+          <div class="route-action-grid">
+            <button type="button" class="route-btn route-primary" id="route-find" disabled>Find Routes</button>
+            <button type="button" class="route-btn route-secondary" id="route-gmaps" disabled>Open in Google Maps</button>
+          </div>
+          <div id="route-summary" class="route-summary">Select two places.</div>
+          <div id="route-alt-list" class="route-alt-list"></div>
+        </div>
+
+      <!-- STATS -->
+        <div class="panel" id="stats-panel">
+          <div class="panel-title">Tourism Access Overview</div>
+          <div class="stats-total">
+            <div class="stats-total-num" id="stat-total">-</div>
+            <div class="stats-total-label">Mapped Tourism / Access Features</div>
+          </div>
+          <div class="stats-grid" id="stats-grid"></div>
+          <button id="stat-reset" onclick="resetStatFilter()">&#x21BA; Show All POI</button>
+        </div>
+
+        <!-- BASE LAYER -->
+        <div class="panel">
+          <div class="panel-title">Base Map</div>
+          <div class="layer-btns">
+            <button class="layer-btn active" id="btn-layer-street" onclick="switchBaseLayer('street',this)">
+              <span class="layer-icon">🗺️</span>Street
+            </button>
+            <button class="layer-btn" id="btn-layer-satellite" onclick="switchBaseLayer('satellite',this)">
+              <span class="layer-icon">🛰️</span>Satellite
+            </button>
+            <button class="layer-btn" id="btn-layer-topo" onclick="switchBaseLayer('topo',this)">
+              <span class="layer-icon">🏔️</span>Topo
+            </button>
+          </div>
+        </div>
+
+        <!-- OVERLAY LAYERS -->
+        <div class="panel">
+          <div class="panel-title">Overlays</div>
+          <div class="overlay-list">
+            <label class="overlay-item">
+              <input type="checkbox" id="chk-boundary" checked />
+              <span class="overlay-dot" style="background:#f59e0b"></span>
+              Tsushima Boundary
+            </label>
+            <label class="overlay-item">
+              <input type="checkbox" id="chk-poi" checked />
+              <span class="overlay-dot" style="background:#e8c76a"></span>
+              Tourism &amp; Network Layer
+            </label>
+            <label class="overlay-item">
+              <input type="checkbox" id="chk-heat" checked />
+              <span class="overlay-dot" style="background:linear-gradient(90deg,#22c55e,#facc15,#ef4444)"></span>
+              Population / Crowd Heatmap
+            </label>
+          </div>
+        </div>
+
+        <!-- FILTER PANEL -->
+        <div class="panel">
+          <div class="filter-action-row">
+            <button class="btn-apply" id="btn-filter-all">✔ All</button>
+            <button class="btn-reset" id="btn-filter-none">✕ Clear</button>
+            <button class="legend-accordion-toggle" id="legend-acc-btn">
+              <span>📋 Theme Filter</span>
+              <span class="acc-arrow">▾</span>
+            </button>
+          </div>
+          <div id="legend-detail-wrap">
+            <div id="legend-scroll"><div id="legend"></div></div>
+          </div>
+        </div>
+
+      </div><!-- end sidebar-scroll -->
+
+      <!-- FOOTER -->
+      <div class="sidebar-footer">
+        <div id="status">Loading…</div>
+      </div>
+
+    </aside>
+    <div id="map" role="application" aria-label="Map"></div>
+
+    <!-- WEATHER & TIME WIDGET -->
+    <div id="weather-widget" role="complementary" aria-label="Tsushima weather and time">
+      <div id="weather-widget-header">
+        <span class="ww-location">📍 Tsushima, Japan</span>
+        <button id="weather-widget-minimize" title="Minimize / Expand" aria-label="Toggle widget size">─</button>
+      </div>
+      <!-- Full expanded view -->
+      <div id="weather-full">
+        <div class="ww-loading" id="ww-loading">Fetching weather…</div>
+        <div id="ww-content" style="display:none">
+          <div class="ww-time-block">
+            <span class="ww-time" id="ww-time">--:--</span>
+            <span class="ww-ampm" id="ww-ampm"></span>
+          </div>
+          <div class="ww-date" id="ww-date">Loading…</div>
+          <div class="ww-divider"></div>
+          <div class="ww-main">
+            <div class="ww-emoji" id="ww-emoji">🌤️</div>
+            <div class="ww-temp-block">
+              <div class="ww-temp" id="ww-temp">--°C</div>
+              <div class="ww-desc" id="ww-desc">—</div>
+            </div>
+          </div>
+          <div class="ww-grid">
+            <div class="ww-stat">
+              <div class="ww-stat-label">Feels Like</div>
+              <div class="ww-stat-value" id="ww-feels">--°C</div>
+            </div>
+            <div class="ww-stat">
+              <div class="ww-stat-label">Humidity</div>
+              <div class="ww-stat-value" id="ww-humidity">--%</div>
+            </div>
+            <div class="ww-stat">
+              <div class="ww-stat-label">Wind</div>
+              <div class="ww-stat-value" id="ww-wind">-- km/h</div>
+            </div>
+            <div class="ww-stat">
+              <div class="ww-stat-label">Visibility</div>
+              <div class="ww-stat-value" id="ww-vis">-- km</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Minimized compact view -->
+      <div id="weather-mini">
+        <div class="ww-mini-left">
+          <span class="ww-mini-emoji" id="ww-mini-emoji">🌤️</span>
+          <span class="ww-mini-temp" id="ww-mini-temp">--°C</span>
+        </div>
+        <span class="ww-mini-time" id="ww-mini-time">--:--</span>
+      </div>
+    </div>
+
+    <!-- GHOST OF TSUSHIMA MUSIC PLAYER -->
+    <div id="music-player" role="complementary" aria-label="Music Player">
+      <audio id="mp-audio" preload="metadata" src="assets/jin-sakai.mp3"></audio>
+
+      <!-- Header -->
+      <div id="mp-header">
+        <div id="mp-header-left">
+          <!-- Album art thumbnail -->
+          <div class="mp-art-wrap">
+            <img id="mp-art-img" src="https://img.youtube.com/vi/KoOpFGuq2Kk/mqdefault.jpg" alt="Album art" />
+            <div class="mp-art-spin-ring" id="mp-art-ring"></div>
+          </div>
+          <div id="mp-title-wrap">
+            <div id="mp-album-label">🎮 Ghost of Tsushima OST</div>
+          </div>
+        </div>
+        <div id="mp-header-btns">
+          <button class="mp-hbtn" id="mp-btn-minimize" title="Minimize">&#x2500;</button>
+        </div>
+      </div>
+
+      <!-- Full player body -->
+      <div id="mp-body">
+        <div id="mp-track-name">Jin Sakai</div>
+        <div id="mp-track-index">Track 1 / 1</div>
+
+        <!-- Waveform -->
+        <div id="mp-wave">
+          <div class="mp-bar"></div><div class="mp-bar"></div><div class="mp-bar"></div>
+          <div class="mp-bar"></div><div class="mp-bar"></div><div class="mp-bar"></div>
+          <div class="mp-bar"></div><div class="mp-bar"></div>
+        </div>
+
+        <!-- Progress -->
+        <div id="mp-progress-wrap">
+          <span id="mp-time-cur">0:00</span>
+          <input type="range" id="mp-seek" min="0" max="100" value="0" step="0.5" />
+          <span id="mp-time-dur">0:00</span>
+        </div>
+
+        <!-- Controls -->
+        <div id="mp-controls">
+          <!-- Prev -->
+          <button class="mp-btn" id="mp-btn-prev" title="Previous track">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <!-- Rewind 10s -->
+          <button class="mp-btn" id="mp-btn-rw" title="Rewind 10s">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8.01-8z"/><text x="7.5" y="14.5" font-size="5.5" font-family="Inter,sans-serif" font-weight="900" fill="currentColor" text-anchor="middle">10</text></svg>
+          </button>
+          <!-- Play/Pause -->
+          <button class="mp-btn" id="mp-btn-play" title="Play / Pause">
+            <svg id="mp-play-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <!-- Forward 10s -->
+          <button class="mp-btn" id="mp-btn-ff" title="Forward 10s">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v4l5-5-5-5v4c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8h-2z"/><text x="16.5" y="14.5" font-size="5.5" font-family="Inter,sans-serif" font-weight="900" fill="currentColor" text-anchor="middle">10</text></svg>
+          </button>
+          <!-- Next -->
+          <button class="mp-btn" id="mp-btn-next" title="Next track">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6zm10-12v12h2V6z"/></svg>
+          </button>
+        </div>
+
+        <!-- Volume -->
+        <div id="mp-vol-row">
+          <span id="mp-vol-icon" title="Toggle mute">🔊</span>
+          <input type="range" id="mp-vol" min="0" max="100" value="70" />
+        </div>
+
+        <!-- Track list -->
+        <div id="mp-tracklist-wrap" style="display:none">
+          <button id="mp-tracklist-toggle">
+            <span>Track List</span>
+            <span class="tl-arrow">â–¾</span>
+          </button>
+          <div id="mp-tracklist"></div>
+        </div>
+      </div>
+
+      <!-- Mini (minimized) -->
+      <div id="mp-mini">
+        <div class="mp-mini-left">
+          <img id="mp-mini-art" src="https://img.youtube.com/vi/KoOpFGuq2Kk/mqdefault.jpg" alt="" />
+          <span id="mp-mini-title">Jin Sakai</span>
+        </div>
+        <button id="mp-mini-play">
+          <svg id="mp-mini-play-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button id="mp-mini-expand" title="Expand">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script>
+    // Global Variables
+    let map, boundaryLayer, poiLayer, heatLayer, poiData;
+    let selected = new Set();
+    const TAG_KEYS = ['amenity', 'building', 'shop', 'healthcare', 'tourism', 'leisure', 'office', 'craft', 'public_transport', 'highway', 'aeroway'];
+    const THEME_FILTERS = [
+      {
+        key: 'tourism_hotspots',
+        title: 'Tourism Hotspots',
+        icon: '📍',
+        cats: [
+          'tourism:attraction',
+          'tourism:viewpoint',
+          'tourism:artwork',
+          'tourism:zoo',
+          'amenity:place_of_worship:shinto',
+          'amenity:place_of_worship:buddhist',
+          'amenity:place_of_worship:tenrikyo',
+          'amenity:place_of_worship:unspecified',
+          'building:shrine',
+          'building:temple',
+          'building:chapel',
+          'building:cathedral',
+          'building:mosque',
+          'building:synagogue',
+          'leisure:park',
+          'amenity:theatre',
+        ],
+      },
+      {
+        key: 'access_points',
+        title: 'Access Points',
+        icon: '⛴️',
+        cats: [
+          'amenity:ferry_terminal',
+          'amenity:bus_station',
+          'aeroway:aerodrome',
+          'aeroway:terminal',
+          'aeroway:helipad',
+          'building:transportation',
+        ],
+      },
+      {
+        key: 'visitor_facilities',
+        title: 'Visitor Facilities',
+        icon: '🏨',
+        cats: [
+          'tourism:hotel',
+          'tourism:hostel',
+          'tourism:motel',
+          'tourism:guest_house',
+          'tourism:camp_site',
+          'tourism:information',
+          'amenity:restaurant',
+          'amenity:fast_food',
+          'amenity:cafe',
+          'amenity:pub',
+          'amenity:bar',
+          'amenity:toilets',
+          'amenity:shelter',
+          'amenity:public_bath',
+          'amenity:hospital',
+          'healthcare:hospital',
+          'building:hospital',
+          'amenity:doctors',
+          'amenity:dentist',
+          'amenity:pharmacy',
+          'healthcare:pharmacy',
+          'amenity:police',
+          'amenity:fire_station',
+          'amenity:atm',
+          'amenity:bank',
+          'amenity:post_office',
+          'amenity:community_centre',
+          'amenity:social_facility',
+          'shop:supermarket',
+          'shop:convenience',
+          'shop:bakery',
+          'shop:gift',
+          'shop:mall',
+          'shop:variety_store',
+          'shop:confectionery',
+          'shop:books',
+          'shop:clothes',
+          'shop:pottery',
+          'shop:sports',
+          'shop:yes',
+        ],
+      },
+      {
+        key: 'route_network',
+        title: 'Route / Network Elements',
+        icon: '🧭',
+        cats: [
+          'highway:trunk',
+          'highway:trunk_link',
+          'highway:primary',
+          'highway:primary_link',
+          'highway:secondary',
+          'highway:tertiary',
+          'highway:tertiary_link',
+          'highway:residential',
+          'highway:unclassified',
+          'highway:service',
+          'highway:track',
+          'highway:path',
+          'highway:footway',
+          'highway:cycleway',
+          'highway:steps',
+          'highway:planned',
+          'aeroway:runway',
+          'aeroway:taxiway',
+          'aeroway:apron',
+          'aeroway:parking_position',
+          'aeroway:stopway',
+          'amenity:fuel',
+          'amenity:car_wash',
+          'shop:car',
+          'shop:car_repair',
+        ],
+      },
+    ];
+    const THEME_FILTER_BY_KEY = THEME_FILTERS.reduce((acc, theme) => {
+      acc[theme.key] = theme;
+      return acc;
+    }, {});
+    const THEME_BY_CATEGORY = THEME_FILTERS.reduce((acc, theme) => {
+      theme.cats.forEach((cat) => { acc[cat] = theme; });
+      return acc;
+    }, {});
+    const THEME_KEYS = THEME_FILTERS.map((theme) => theme.key);
+
+    const GROUP_TITLE = {
+      amenity: 'Public Facilities',
+      building: 'Sacred Buildings',
+      shop: 'Shops & Commerce',
+      healthcare: 'Healthcare',
+      tourism: 'Tourism & Lodging',
+      leisure: 'Recreation & Sports',
+      office: 'Offices & Government',
+      craft: 'Crafts & Workshops',
+      public_transport: 'Transport Access',
+      highway: 'Road Network',
+      aeroway: 'Airport Access',
+    };
+
+    const TAG_KEY_LABEL = {
+      amenity: 'Public facility (amenity)',
+      building: 'Religious building (building)',
+      shop: 'Shop / retail (shop)',
+      healthcare: 'Healthcare service (healthcare)',
+      tourism: 'Tourism or accommodation (tourism)',
+      leisure: 'Recreation or sports (leisure)',
+      office: 'Office or government (office)',
+      craft: 'Workshop or craft (craft)',
+      public_transport: 'Public transport access (public_transport)',
+      highway: 'Road or path network (highway)',
+      aeroway: 'Airport access element (aeroway)',
+    };
+
+    const LABEL_ID = {
+      'amenity:atm': 'ATM',
+      'amenity:bank': 'Bank',
+      'amenity:hospital': 'Hospital',
+      'healthcare:hospital': 'Hospital',
+      'amenity:pharmacy': 'Pharmacy',
+      'healthcare:pharmacy': 'Pharmacy',
+      'amenity:police': 'Police Station',
+      'amenity:fuel': 'Fuel / Gas Station',
+      'amenity:restaurant': 'Restaurant',
+      'amenity:fast_food': 'Fast Food',
+      'amenity:cafe': 'CafÃ©',
+      'amenity:school': 'School',
+      'amenity:kindergarten': 'Kindergarten',
+      'amenity:post_office': 'Post Office',
+      'amenity:ferry_terminal': 'Ferry Terminal',
+      'amenity:bus_station': 'Bus Station',
+      'public_transport:station': 'Public Transport Station',
+      'amenity:place_of_worship:shinto': 'Shinto Shrine (Jinja)',
+      'amenity:place_of_worship:buddhist': 'Buddhist Temple',
+      'amenity:place_of_worship:tenrikyo': 'Tenrikyo Place of Worship',
+      'amenity:place_of_worship:unspecified': 'Place of Worship (unspecified)',
+      'building:shrine': 'Shrine Building (building=shrine)',
+      'building:temple': 'Temple Building (building=temple)',
+      'building:hospital': 'Hospital Building',
+      'building:transportation': 'Transport Building',
+      'building:chapel': 'Chapel',
+      'building:cathedral': 'Cathedral',
+      'building:mosque': 'Mosque',
+      'building:synagogue': 'Synagogue',
+      'amenity:townhall': 'Town Hall',
+      'amenity:fire_station': 'Fire Station',
+      'amenity:toilets': 'Public Toilets',
+      'amenity:public_bath': 'Public Bath / Onsen',
+      'amenity:grave_yard': 'Graveyard',
+      'amenity:shelter': 'Shelter',
+      'amenity:community_centre': 'Community Centre',
+      'amenity:social_facility': 'Social Facility',
+      'amenity:theatre': 'Theatre',
+      'amenity:pub': 'Pub',
+      'amenity:bar': 'Bar',
+      'amenity:dentist': 'Dentist',
+      'amenity:doctors': 'Doctor / Clinic',
+      'amenity:car_wash': 'Car Wash',
+      'amenity:courthouse': 'Courthouse',
+      'amenity:dojo': 'Martial Arts Dojo',
+      'tourism:hotel': 'Hotel',
+      'tourism:hostel': 'Hostel',
+      'tourism:motel': 'Motel',
+      'tourism:guest_house': 'Guest House',
+      'tourism:camp_site': 'Camp Site',
+      'tourism:information': 'Tourist Information',
+      'tourism:viewpoint': 'Scenic Viewpoint',
+      'tourism:attraction': 'Tourist Attraction',
+      'tourism:artwork': 'Artwork / Sculpture',
+      'tourism:zoo': 'Zoo',
+      'leisure:park': 'Park',
+      'leisure:pitch': 'Sports Pitch',
+      'leisure:sports_centre': 'Sports Centre',
+      'leisure:swimming_pool': 'Swimming Pool',
+      'leisure:track': 'Running Track',
+      'leisure:adult_gaming_centre': 'Gaming Centre / Arcade',
+      'shop:supermarket': 'Supermarket',
+      'shop:convenience': 'Convenience Store',
+      'shop:bakery': 'Bakery',
+      'shop:butcher': 'Butcher',
+      'shop:books': 'Bookshop',
+      'shop:clothes': 'Clothing Store',
+      'shop:electronics': 'Electronics Store',
+      'shop:gift': 'Gift / Souvenir Shop',
+      'shop:hairdresser': 'Hairdresser',
+      'shop:car': 'Car Dealership',
+      'shop:car_repair': 'Car Repair',
+      'shop:hardware': 'Hardware Store',
+      'shop:mall': 'Shopping Mall',
+      'shop:laundry': 'Laundry',
+      'shop:pet': 'Pet Shop',
+      'shop:shoes': 'Shoe Shop',
+      'shop:sports': 'Sports Shop',
+      'shop:optician': 'Optician',
+      'shop:mobile_phone': 'Mobile Phone Shop',
+      'shop:pottery': 'Pottery Shop',
+      'shop:second_hand': 'Second-Hand Shop',
+      'shop:variety_store': 'Variety Store',
+      'shop:confectionery': 'Confectionery',
+      'shop:doityourself': 'DIY Store',
+      'shop:garden_centre': 'Garden Centre',
+      'shop:video': 'Video Shop',
+      'shop:wine': 'Wine Shop',
+      'shop:yes': 'Shop (type unspecified)',
+      'office:government': 'Government Office',
+      'office:employment_agency': 'Employment Agency',
+      'highway:trunk': 'Trunk Road',
+      'highway:trunk_link': 'Trunk Link',
+      'highway:primary': 'Primary Road',
+      'highway:primary_link': 'Primary Link',
+      'highway:secondary': 'Secondary Road',
+      'highway:tertiary': 'Tertiary Road',
+      'highway:tertiary_link': 'Tertiary Link',
+      'highway:residential': 'Residential Road',
+      'highway:unclassified': 'Local Road',
+      'highway:service': 'Service Road',
+      'highway:track': 'Track',
+      'highway:path': 'Path / Trail',
+      'highway:footway': 'Footway',
+      'highway:cycleway': 'Cycleway',
+      'highway:steps': 'Steps',
+      'highway:planned': 'Planned Road',
+      'aeroway:aerodrome': 'Airport / Aerodrome',
+      'aeroway:terminal': 'Airport Terminal',
+      'aeroway:helipad': 'Helipad',
+      'aeroway:runway': 'Runway',
+      'aeroway:taxiway': 'Taxiway',
+      'aeroway:apron': 'Airport Apron',
+      'aeroway:parking_position': 'Aircraft Parking Position',
+      'aeroway:stopway': 'Runway Stopway',
+      'craft:brewery': 'Brewery',
+      'craft:carpenter': 'Carpenter',
+      'craft:electrician': 'Electrician',
+      'craft:gardener': 'Gardener',
+      'craft:photographer': 'Photography Studio',
+      'craft:plumber': 'Plumber',
+      'craft:shoemaker': 'Shoemaker',
+      'craft:tailor': 'Tailor',
+      'craft:winery': 'Winery',
+    };
+
+    const SYMBOL_MAP = {
+      'amenity:atm': '🏧',
+      'amenity:bank': '🏦',
+      'amenity:bar': '🍸',
+      'amenity:bus_station': '🚌',
+      'amenity:cafe': '☕',
+      'amenity:car_wash': '🚿',
+      'amenity:community_centre': '🏘️',
+      'amenity:courthouse': '⚖️',
+      'amenity:dentist': '🦷',
+      'amenity:doctors': '🩺',
+      'amenity:dojo': '🥋',
+      'amenity:fast_food': '🍔',
+      'amenity:ferry_terminal': '⛴️',
+      'amenity:fire_station': '🚒',
+      'amenity:fuel': '⛽',
+      'amenity:grave_yard': '🪦',
+      'amenity:hospital': '🏥',
+      'amenity:kindergarten': '🧸',
+      'amenity:pharmacy': '💊',
+      'amenity:place_of_worship:shinto': '⛩️',
+      'amenity:place_of_worship:buddhist': '🛕',
+      'amenity:place_of_worship:tenrikyo': '🛐',
+      'amenity:place_of_worship:unspecified': '🛐',
+      'building:shrine': '⛩️',
+      'building:temple': '🛕',
+      'building:hospital': '🏥',
+      'building:transportation': '🚉',
+      'building:chapel': '⛪',
+      'building:cathedral': '⛪',
+      'building:mosque': '🕌',
+      'building:synagogue': '✡️',
+      'amenity:police': '🚓',
+      'amenity:post_office': '📮',
+      'amenity:pub': '🍺',
+      'amenity:public_bath': '♨️',
+      'amenity:restaurant': '🍽️',
+      'amenity:school': '🏫',
+      'amenity:shelter': '🛖',
+      'amenity:social_facility': '🤝',
+      'amenity:theatre': '🎭',
+      'amenity:toilets': '🚻',
+      'amenity:townhall': '🏛️',
+      'healthcare:hospital': '🏥',
+      'healthcare:pharmacy': '💊',
+      'leisure:adult_gaming_centre': '🎰',
+      'leisure:park': '🌳',
+      'leisure:pitch': '⚽',
+      'leisure:sports_centre': '🏟️',
+      'leisure:swimming_pool': '🏊',
+      'leisure:track': '🏃',
+      'office:employment_agency': '💼',
+      'office:government': '🏢',
+      'public_transport:station': '🚉',
+      'highway:trunk': '🛣️',
+      'highway:trunk_link': '🛣️',
+      'highway:primary': '🛣️',
+      'highway:primary_link': '🛣️',
+      'highway:secondary': '🛣️',
+      'highway:tertiary': '🛣️',
+      'highway:tertiary_link': '🛣️',
+      'highway:residential': '🛣️',
+      'highway:unclassified': '🛣️',
+      'highway:service': '🛣️',
+      'highway:track': '🥾',
+      'highway:path': '🥾',
+      'highway:footway': '🚶',
+      'highway:cycleway': '🚲',
+      'highway:steps': '↗️',
+      'highway:planned': '🛣️',
+      'aeroway:aerodrome': '✈️',
+      'aeroway:terminal': '🛫',
+      'aeroway:helipad': '🚁',
+      'aeroway:runway': '✈️',
+      'aeroway:taxiway': '🛫',
+      'aeroway:apron': '🛫',
+      'aeroway:parking_position': '🛫',
+      'aeroway:stopway': '✈️',
+      'shop:bakery': '🥖',
+      'shop:books': '📚',
+      'shop:butcher': '🥩',
+      'shop:car': '🚗',
+      'shop:car_repair': '🔧',
+      'shop:clothes': '👕',
+      'shop:confectionery': '🍬',
+      'shop:convenience': '🏪',
+      'shop:doityourself': '🔨',
+      'shop:electronics': '📱',
+      'shop:garden_centre': '🪴',
+      'shop:gift': '🎁',
+      'shop:hairdresser': '💇',
+      'shop:hardware': '🪛',
+      'shop:laundry': '👔',
+      'shop:mall': '🏬',
+      'shop:mobile_phone': '📲',
+      'shop:optician': '👓',
+      'shop:pet': '🐾',
+      'shop:pottery': '🏺',
+      'shop:second_hand': '♻️',
+      'shop:shoes': '👟',
+      'shop:sports': '⚽',
+      'shop:supermarket': '🛒',
+      'shop:variety_store': '🏪',
+      'shop:video': '📼',
+      'shop:wine': '🍷',
+      'shop:yes': '🏪',
+      'craft:brewery': '🍺',
+      'craft:carpenter': '🪚',
+      'craft:electrician': '⚡',
+      'craft:gardener': '🌿',
+      'craft:photographer': '📷',
+      'craft:plumber': '🔧',
+      'craft:shoemaker': '👞',
+      'craft:tailor': '🧵',
+      'craft:winery': '🍇',
+      'tourism:artwork': '🖼️',
+      'tourism:attraction': '🎯',
+      'tourism:camp_site': '⛺',
+      'tourism:guest_house': '🏠',
+      'tourism:hostel': '🛏',
+      'tourism:hotel': '🏨',
+      'tourism:information': 'ℹ️',
+      'tourism:motel': '🚘',
+      'tourism:viewpoint': '👁️',
+      'tourism:zoo': '🐁',
+    };
+
+    function symbolForCategory(cat) {
+      if (!cat || cat === 'other') return '📍';
+      if (SYMBOL_MAP[cat]) return SYMBOL_MAP[cat];
+      if (cat.indexOf('amenity:place_of_worship:') === 0) return '🛐';
+      if (cat.indexOf('craft:') === 0) return '🔨';
+      if (cat.indexOf('highway:') === 0) return '🛣️';
+      if (cat.indexOf('aeroway:') === 0) return '✈️';
+      if (cat.indexOf('public_transport:') === 0) return '🚉';
+      return '📍';
+    }
+
+    const _poiDivIconCache = {};
+    function divIconForCategory(cat) {
+      if (_poiDivIconCache[cat]) return _poiDivIconCache[cat];
+      const sym = symbolForCategory(cat);
+      _poiDivIconCache[cat] = L.divIcon({
+        className: 'poi-map-symbol',
+        html: '<span class="poi-map-symbol-inner">' + sym + '</span>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 34],
+        popupAnchor: [0, -30],
+      });
+      return _poiDivIconCache[cat];
+    }
+
+    function categoryId(key, val) {
+      return key + ':' + val;
+    }
+
+    const SPECIAL_BUILDING_VALUES = {
+      shrine: true,
+      temple: true,
+      chapel: true,
+      cathedral: true,
+      mosque: true,
+      synagogue: true,
+      hospital: true,
+      transportation: true,
+    };
+
+    function featureCategories(f) {
+      const p = f.properties || {};
+      const list = [];
+      if (p.amenity === 'place_of_worship') {
+        const relRaw = p.religion && String(p.religion).trim();
+        const rel = relRaw ? String(relRaw).toLowerCase().replace(/\s+/g, '_') : 'unspecified';
+        list.push('amenity:place_of_worship:' + rel);
+      }
+      for (const k of TAG_KEYS) {
+        if (k === 'building') continue;
+        const v = p[k];
+        if (!v) continue;
+        if (k === 'amenity' && v === 'place_of_worship') continue;
+        list.push(categoryId(k, v));
+      }
+      const bdv = p.building && String(p.building).toLowerCase();
+      if (bdv && SPECIAL_BUILDING_VALUES[bdv] && p.amenity !== 'place_of_worship') {
+        list.push('building:' + bdv);
+      }
+      return list;
+    }
+
+    function primaryCategory(f) {
+      const cats = featureCategories(f);
+      return cats[0] || 'other';
+    }
+
+
+    function getItemCheckboxesInGroup(groupKey) {
+      return Array.from(document.querySelectorAll('.legend-item[data-group="' + groupKey + '"] input[type=checkbox]'));
+    }
+
+    function getSectionMaster(groupKey) {
+      return document.querySelector('.section-master[data-group="' + groupKey + '"]');
+    }
+
+    function syncSectionMaster(groupKey) {
+      const master = getSectionMaster(groupKey);
+      if (!master) return;
+      const cbs = getItemCheckboxesInGroup(groupKey);
+      if (!cbs.length) return;
+      const checked = cbs.filter((c) => c.checked).length;
+      master.checked = checked === cbs.length;
+      master.indeterminate = checked > 0 && checked < cbs.length;
+    }
+
+    function syncAllSectionMasters() {
+      THEME_KEYS.forEach(syncSectionMaster);
+    }
+
+    function applyLegendSearch() {
+      const q = (document.getElementById('legend-search').value || '').trim().toLowerCase();
+      document.querySelectorAll('.legend-section').forEach((sec) => {
+        const items = sec.querySelectorAll('.legend-item');
+        let anyVisible = false;
+        items.forEach((row) => {
+          const hay = (row.dataset.search || '').toLowerCase();
+          const match = !q || hay.indexOf(q) !== -1;
+          row.classList.toggle('hidden-by-search', !match);
+          if (match) anyVisible = true;
+        });
+        sec.classList.toggle('hidden-by-search', !anyVisible);
+      });
+    }
+
+    function buildLegend(categoriesByTheme) {
+      const el = document.getElementById('legend');
+      el.innerHTML = '';
+      selected.clear();
+
+      for (const theme of THEME_FILTERS) {
+        const key = theme.key;
+        const ids = categoriesByTheme[key];
+        if (!ids || !ids.length) continue;
+        ids.sort((a, b) => typeLabelForCategory(a).localeCompare(typeLabelForCategory(b)));
+
+        const section = document.createElement('section');
+        section.className = 'legend-section';
+        section.dataset.groupKey = key;
+
+        const head = document.createElement('div');
+        head.className = 'legend-section-head';
+
+        const collapseBtn = document.createElement('button');
+        collapseBtn.type = 'button';
+        collapseBtn.className = 'section-collapse-btn';
+        collapseBtn.setAttribute('aria-expanded', 'true');
+        collapseBtn.setAttribute('title', 'Ciutkan / bentangkan daftar');
+        collapseBtn.setAttribute('aria-label', 'Ciutkan atau bentangkan daftar jenis');
+        collapseBtn.innerHTML =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+        collapseBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const collapsed = section.classList.toggle('collapsed');
+          collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+
+        const headLabel = document.createElement('label');
+        const master = document.createElement('input');
+        master.type = 'checkbox';
+        master.className = 'section-master';
+        master.dataset.group = key;
+        master.checked = true;
+        master.title = 'Centang / hapus semua jenis dalam bagian ini';
+
+        const headText = document.createElement('span');
+        headText.textContent = theme.icon + ' ' + theme.title;
+
+        const badge = document.createElement('span');
+        badge.className = 'section-count';
+        badge.textContent = String(ids.length);
+
+        headLabel.appendChild(master);
+        headLabel.appendChild(headText);
+        headLabel.appendChild(badge);
+        head.appendChild(collapseBtn);
+        head.appendChild(headLabel);
+        section.appendChild(head);
+
+        const itemsWrap = document.createElement('div');
+        itemsWrap.className = 'legend-items';
+
+        master.addEventListener('change', () => {
+          const on = master.checked;
+          getItemCheckboxesInGroup(key).forEach((cb) => {
+            cb.checked = on;
+            const id = cb.dataset.cat;
+            if (on) selected.add(id);
+            else selected.delete(id);
+          });
+          master.indeterminate = false;
+          refreshPoiLayer();
+        });
+
+        for (const id of ids) {
+          const rest = id.split(':');
+          const val = rest.slice(1).join(':');
+
+          const row = document.createElement('label');
+          row.className = 'legend-item';
+          row.dataset.group = key;
+          const display = typeLabelForCategory(id);
+          row.dataset.search = [display, id, val, theme.title].join(' ');
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = true;
+          cb.dataset.cat = id;
+          cb.addEventListener('change', () => {
+            if (cb.checked) selected.add(id);
+            else selected.delete(id);
+            syncSectionMaster(key);
+            refreshPoiLayer();
+          });
+          selected.add(id);
+
+          const sym = document.createElement('span');
+          sym.className = 'legend-symbol';
+          sym.textContent = symbolForCategory(id);
+          sym.title = id;
+
+          const tx = document.createElement('span');
+          tx.className = 'item-text';
+          tx.textContent = display;
+
+          const tag = document.createElement('span');
+          tag.className = 'item-tag';
+          tag.textContent = id;
+          tag.title = id;
+
+          row.appendChild(cb);
+          row.appendChild(sym);
+          row.appendChild(tx);
+          row.appendChild(tag);
+          itemsWrap.appendChild(row);
+        }
+
+        section.appendChild(itemsWrap);
+        el.appendChild(section);
+      }
+
+      document.getElementById('legend-search').value = '';
+      applyLegendSearch();
+    }
+
+    function countVisible() {
+      if (!poiData) return 0;
+      return poiData.features.filter((f) => featureCategories(f).some((c) => selected.has(c))).length;
+    }
+
+    function updateStatus() {
+      const n = countVisible();
+      document.getElementById('status').textContent =
+        n + ' features visible matching current filters.';
+    }
+
+    function escapeHtml(s) {
+      if (s == null || s === '') return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function prettifyOsmValue(val) {
+      return val.split('_').filter(Boolean).map(function (w) {
+        return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      }).join(' ');
+    }
+
+    function typeLabelForCategory(cat) {
+      if (!cat || cat === 'other') return 'Point of Interest';
+      if (LABEL_ID[cat]) return LABEL_ID[cat];
+      const idx = cat.indexOf(':');
+      if (idx === -1) return escapeHtml(cat);
+      const key = cat.slice(0, idx);
+      const val = cat.slice(idx + 1);
+      const groupHint = GROUP_TITLE[key];
+      const pretty = prettifyOsmValue(val);
+      if (groupHint) return groupHint + ' — ' + pretty + ' (' + key + ')';
+      return pretty + ' (' + key + ')';
+    }
+
+    const PLACE_DESCRIPTIONS = {
+      'amenity:atm': 'An Automated Teller Machine (ATM) for cash withdrawals. On Tsushima, ATMs are mainly found at convenience stores (7-Eleven, FamilyMart) and Japan Post branches.',
+      'amenity:bank': 'A bank branch offering financial services. Banking on Tsushima is limited; Japan Post Bank (yucho) is the most accessible option for foreign cards.',
+      'amenity:hospital': 'A medical hospital providing inpatient and outpatient care. Tsushima has one main hospital — Tsushima Hospital — in Izuhara.',
+      'healthcare:hospital': 'A medical hospital providing inpatient and outpatient care. Tsushima has one main hospital — Tsushima Hospital — in Izuhara.',
+      'amenity:pharmacy': 'A pharmacy (drug store) selling medicines and health products. Look for the green cross sign typical in Japanese pharmacies.',
+      'amenity:police': 'A police station or koban (small police box). Japanese police are known for being helpful to tourists with directions.',
+      'amenity:fuel': 'A petrol / gas station. Fuel stations on Tsushima can be sparse in rural areas, so fill up before heading into the mountains.',
+      'amenity:restaurant': 'A restaurant serving sit-down meals. Tsushima is famous for its fresh seafood, especially uni (sea urchin) and anago (conger eel).',
+      'amenity:fast_food': 'A fast-food outlet for quick meals. Options on Tsushima are limited compared to mainland Japan, mostly concentrated around Izuhara.',
+      'amenity:cafe': 'A café serving coffee, tea, and light meals. A good spot to rest after exploring shrines or hiking trails.',
+      'amenity:school': 'A school (elementary, middle, or high school). Tsushima\u2019s school population has declined due to depopulation, making some schools landmarks in themselves.',
+      'amenity:kindergarten': 'A kindergarten or preschool for young children.',
+      'amenity:post_office': 'A Japan Post office. Japan Post also offers banking (yucho) and accepts many foreign cards at its ATMs. Very useful for travellers.',
+      'amenity:ferry_terminal': 'A ferry terminal connecting Tsushima to other islands or the mainland. Ferries link Tsushima to Hakata (Fukuoka) and Busan (South Korea).',
+      'amenity:bus_station': 'A bus station or stop. Local buses on Tsushima are infrequent; renting a car or bicycle is recommended for exploring.',
+      'amenity:place_of_worship:shinto': 'A Shinto shrine (jinja). Tsushima is home to over 200 shrines including the famous Watatsumi Jinja and Yatagawara Jinja, reflecting the island\u2019s deep Shinto heritage.',
+      'amenity:place_of_worship:buddhist': 'A Buddhist temple. Buddhism arrived in Japan via Tsushima from the Korean peninsula, making the island\u2019s temples historically significant.',
+      'amenity:place_of_worship:tenrikyo': 'A Tenrikyo place of worship. Tenrikyo is a Japanese new religious movement founded in the 19th century.',
+      'amenity:place_of_worship:unspecified': 'A place of worship whose religion is not specified in the OSM data.',
+      'building:shrine': 'A shrine building mapped by its structure rather than its religious function. These often form part of larger jinja complexes.',
+      'building:temple': 'A temple building mapped by structure. Often associated with Buddhist sects such as Zen or JÅdo.',
+      'building:chapel': 'A small chapel, typically Christian.',
+      'building:cathedral': 'A cathedral, the principal church of a diocese.',
+      'building:mosque': 'A mosque for Islamic worship.',
+      'amenity:townhall': 'A town hall or government office. Tsushima City Hall is located in Izuhara and handles municipal services for the whole island.',
+      'amenity:fire_station': 'A fire station housing fire-fighting equipment and personnel.',
+      'amenity:toilets': 'Public toilets. Well-maintained public toilets are found at major tourist spots, ports, and rest areas throughout Tsushima.',
+      'amenity:public_bath': 'A public bath or onsen (hot spring). Tsushima has several onsen facilities — a great way to relax after hiking.',
+      'amenity:grave_yard': 'A graveyard or cemetery. Traditional Japanese grave sites often feature stone markers and family plots.',
+      'amenity:shelter': 'A shelter or covered rest area, useful for hikers on Tsushima\u2019s trails.',
+      'amenity:community_centre': 'A community centre used for local gatherings, events, and cultural activities.',
+      'amenity:dentist': 'A dental clinic. Medical facilities on Tsushima are limited; serious dental work may require travel to Fukuoka.',
+      'amenity:doctors': 'A doctor\u2019s clinic for general medical consultations.',
+      'amenity:pub': 'A pub serving alcoholic drinks. Izakaya-style pubs are common in Izuhara after dark.',
+      'amenity:bar': 'A bar serving drinks, often with a relaxed atmosphere.',
+      'amenity:courthouse': 'A courthouse or legal facility.',
+      'tourism:hotel': 'A hotel offering lodging. Hotels on Tsushima range from Western-style business hotels to traditional ryokan inns.',
+      'tourism:hostel': 'A hostel with shared or private rooms, popular with backpackers and cyclists visiting Tsushima.',
+      'tourism:motel': 'A motel offering roadside accommodation.',
+      'tourism:guest_house': 'A guest house or minshuku — small family-run lodging often including home-cooked meals and a personal touch.',
+      'tourism:camp_site': 'A campsite. Tsushima has excellent camping spots, some with ocean views, popular with cyclists on the Tsushima cycling route.',
+      'tourism:information': 'A tourist information centre. Staff can provide maps, bus schedules, and recommendations in Japanese (English may be limited).',
+      'tourism:viewpoint': 'A scenic viewpoint. Tsushima\u2019s dramatic mountains and coastline offer stunning panoramas — highlights include Kaneda Castle ruins and Korea Viewpoint.',
+      'tourism:attraction': 'A tourist attraction or landmark. Tsushima\u2019s key attractions include ancient castles, Shinto shrines, and the endangered Tsushima leopard cat.',
+      'tourism:artwork': 'An outdoor artwork, sculpture, or public monument.',
+      'leisure:park': 'A park or green space for relaxation. Parks on Tsushima often have cherry blossoms in spring.',
+      'leisure:pitch': 'A sports pitch for football, baseball, or other sports.',
+      'leisure:sports_centre': 'A sports centre with facilities for indoor activities.',
+      'leisure:swimming_pool': 'A swimming pool.',
+      'shop:supermarket': 'A supermarket. Grocery options on Tsushima are limited; Izuhara has the main supermarkets — stock up before heading to remote areas.',
+      'shop:convenience': 'A convenience store (kombini). 7-Eleven and FamilyMart stores on Tsushima also have ATMs accepting international cards.',
+      'shop:bakery': 'A bakery selling fresh bread and pastries.',
+      'shop:gift': 'A souvenir or gift shop. Look for Tsushima specialties: castella cake, dried seafood, Tsushima honey, and lacquerware.',
+      'shop:hairdresser': 'A hairdresser or barber shop.',
+      'office:government': 'A government office handling public services such as immigration, tax, or welfare.',
+      'craft:brewery': 'A craft brewery producing local beer. Tsushima has a small craft beverage scene using local ingredients.',
+    };
+
+    function descriptionForCategory(cat) {
+      if (PLACE_DESCRIPTIONS[cat]) return PLACE_DESCRIPTIONS[cat];
+      // fallback to key-level description
+      const key = cat && cat.split(':')[0];
+      const fallbacks = {
+        amenity: 'A public facility serving the local community and visitors.',
+        shop: 'A retail shop offering goods or services.',
+        tourism: 'A tourism-related place worth visiting on Tsushima.',
+        leisure: 'A recreational facility for sports or relaxation.',
+        healthcare: 'A healthcare facility providing medical services.',
+        office: 'An office providing professional or government services.',
+        craft: 'A workshop or craft establishment.',
+        building: 'A notable building mapped in OpenStreetMap.',
+        public_transport: 'A public transport access point for moving around Tsushima.',
+        highway: 'A road, path, or trail segment that forms part of Tsushima\'s access network.',
+        aeroway: 'An airport-related access element supporting travel to and from Tsushima.',
+      };
+      return fallbacks[key] || null;
+    }
+
+    function sectionLabelForCategory(cat) {
+      if (THEME_BY_CATEGORY[cat]) return THEME_BY_CATEGORY[cat].title;
+      const key = (cat && cat.indexOf(':') !== -1) ? cat.split(':')[0] : '';
+      return GROUP_TITLE[key] || key || 'Other';
+    }
+
+    function tooltipForFeature(f) {
+      const p = f.properties || {};
+      const cat = primaryCategory(f);
+      const section = sectionLabelForCategory(cat);
+      const typeName = typeLabelForCategory(cat);
+      const name = (p.name && String(p.name).trim()) ? String(p.name).trim() : '(No name in OSM)';
+      return section + ' — ' + typeName + ': ' + name;
+    }
+
+    function bindPoiPopupsAndTooltips(f, layer) {
+      const html = popupHtmlForFeature(f);
+      const tip = tooltipForFeature(f);
+      layer.bindPopup(html, { maxWidth: 320 });
+      layer.bindTooltip(tip, {
+        sticky: true,
+        direction: 'top',
+        opacity: 1,
+        className: 'poi-tooltip',
+      });
+    }
+
+    function popupHtmlForFeature(f) {
+      const p = f.properties || {};
+      const cat = primaryCategory(f);
+      const sym = symbolForCategory(cat);
+      const section = sectionLabelForCategory(cat);
+      const typeName = typeLabelForCategory(cat);
+      const nameRaw = p.name != null ? String(p.name).trim() : '';
+      const hasName = nameRaw.length > 0;
+
+      const lines = [];
+      lines.push('<div class="popup-head">Place type</div>');
+      lines.push(
+        '<div class="popup-type-line">' +
+          escapeHtml(section) +
+          ' <span style="color:#b8a36a">⬺</span> ' +
+          escapeHtml(typeName) +
+          '</div>'
+      );
+      lines.push(
+        '<div class="popup-name">' +
+          sym +
+          ' ' +
+          (hasName
+            ? '<strong>' + escapeHtml(nameRaw) + '</strong>'
+            : '<strong style="color:#b8a36a">(No name in OSM data)</strong>') +
+          '</div>'
+      );
+
+      if (p.operator) {
+        lines.push('<div class="popup-extra"><em>Operator:</em> ' + escapeHtml(String(p.operator)) + '</div>');
+      }
+      if (p.opening_hours) {
+        lines.push('<div class="popup-extra"><em>Opening hours:</em> ' + escapeHtml(String(p.opening_hours)) + '</div>');
+      }
+      if (p.phone) {
+        lines.push('<div class="popup-extra"><em>Phone:</em> ' + escapeHtml(String(p.phone)) + '</div>');
+      }
+      if (p.website) {
+        lines.push('<div class="popup-extra"><em>Website:</em> <a href="' + escapeHtml(String(p.website)) + '" target="_blank" style="color:var(--accent)">' + escapeHtml(String(p.website).replace(/^https?:\/\//, '')) + '</a></div>');
+      }
+
+      const desc = descriptionForCategory(cat);
+      if (desc) {
+        lines.push(
+          '<div style="margin-top:9px;padding:8px 10px;background:rgba(184,146,42,0.07);border-left:3px solid var(--accent);border-radius:0 7px 7px 0;font-size:0.72rem;color:var(--text-muted);line-height:1.55">' +
+          escapeHtml(desc) + '</div>'
+        );
+      }
+
+      // Wikipedia link for named features
+      if (hasName) {
+        const wikiQuery = encodeURIComponent(nameRaw + ' Tsushima');
+        const wikiUrl = 'https://en.wikipedia.org/w/index.php?search=' + wikiQuery;
+        lines.push(
+          '<a class="popup-wiki-link" href="' + wikiUrl + '" target="_blank" rel="noopener noreferrer">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' +
+          'Search on Wikipedia</a>'
+        );
+      }
+
+      // Route planner shortcuts
+      const routePoint = isSearchablePlaceFeature(f) ? routePointForFeature(f) : null;
+      if (routePoint) {
+        const lat = routePoint.lat, lng = routePoint.lng;
+        const routeNameArg = escapeHtml(JSON.stringify(routePoint.name));
+        const routeTypeArg = escapeHtml(JSON.stringify(routePoint.typeLabel));
+        lines.push(
+          '<div class="popup-nav-row">' +
+            '<button class="popup-nav-btn btn-route" onclick="setRouteEndpointFromPoint(\'start\',' + lat + ',' + lng + ',' + routeNameArg + ',' + routeTypeArg + ')">' +
+              'A Start' +
+            '</button>' +
+            '<button class="popup-nav-btn btn-gmap" onclick="setRouteEndpointFromPoint(\'end\',' + lat + ',' + lng + ',' + routeNameArg + ',' + routeTypeArg + ')">' +
+              'B Destination' +
+            '</button>' +
+          '</div>'
+        );
+      }
+
+      lines.push('<div class="popup-raw"><strong>OSM Data</strong> (map filter)');
+      for (const k of TAG_KEYS) {
+        if (p[k]) {
+          const keyLabel = TAG_KEY_LABEL[k] || (k + ' (OSM tag)');
+          lines.push(
+            '<div><strong>' + escapeHtml(keyLabel) + '</strong> â†’ <code>' +
+              escapeHtml(String(p[k])) +
+              '</code></div>'
+          );
+        }
+      }
+      lines.push('</div>');
+
+      return lines.join('');
+    }
+
+    function networkStyleForFeature(f) {
+      const p = f.properties || {};
+      if (p.highway) {
+        const road = String(p.highway);
+        const major = ['trunk', 'trunk_link', 'primary', 'primary_link'].includes(road);
+        const mid = ['secondary', 'tertiary', 'tertiary_link'].includes(road);
+        const trail = ['track', 'path', 'footway', 'cycleway', 'steps'].includes(road);
+        return {
+          color: major ? '#f97316' : mid ? '#f59e0b' : trail ? '#22c55e' : '#e8c76a',
+          weight: major ? 3.1 : mid ? 2.7 : trail ? 1.8 : 2.1,
+          opacity: trail ? 0.55 : 0.72,
+          dashArray: trail ? '5 6' : null,
+          lineCap: 'round',
+          lineJoin: 'round',
+        };
+      }
+      if (p.aeroway) {
+        const t = f.geometry && f.geometry.type;
+        const isArea = t === 'Polygon' || t === 'MultiPolygon';
+        return {
+          color: '#d4607a',
+          weight: isArea ? 1.6 : 2.4,
+          opacity: 0.72,
+          fillColor: '#d4607a',
+          fillOpacity: isArea ? 0.14 : 0,
+          dashArray: p.aeroway === 'runway' ? null : '6 5',
+        };
+      }
+      return null;
+    }
+
+    function shouldAddGeometrySymbol(f) {
+      const p = f.properties || {};
+      return !p.highway;
+    }
+
+    function geoJsonOptions(extraSymbolMarkers) {
+      return {
+        filter: (f) => featureCategories(f).some((c) => selected.has(c)),
+        style: (f) => {
+          const t = f.geometry && f.geometry.type;
+          const networkStyle = networkStyleForFeature(f);
+          if (networkStyle) return networkStyle;
+          if (t === 'Polygon' || t === 'MultiPolygon') {
+            return {
+              color: '#7a6030',
+              weight: 1.25,
+              fillColor: '#4a3a18',
+              fillOpacity: 0.07,
+            };
+          }
+          if (t === 'LineString' || t === 'MultiLineString') {
+            return { color: '#7a6030', weight: 2, opacity: 0.42 };
+          }
+          return {};
+        },
+        pointToLayer: (f, latlng) => {
+          const cat = primaryCategory(f);
+          return L.marker(latlng, { icon: divIconForCategory(cat) });
+        },
+        onEachFeature: (f, layer) => {
+          bindPoiPopupsAndTooltips(f, layer);
+          const t = f.geometry && f.geometry.type;
+          if (
+            (t === 'Polygon' || t === 'MultiPolygon' || t === 'LineString' || t === 'MultiLineString') &&
+            shouldAddGeometrySymbol(f) &&
+            layer.getBounds &&
+            typeof layer.getBounds === 'function'
+          ) {
+            const b = layer.getBounds();
+            if (b && b.isValid && b.isValid()) {
+              const cat = primaryCategory(f);
+              const m = L.marker(b.getCenter(), { icon: divIconForCategory(cat) });
+              m.feature = f;
+              bindPoiPopupsAndTooltips(f, m);
+              extraSymbolMarkers.push(m);
+            }
+          }
+        },
+      };
+    }
+
+    let clusterGroup = null;
+
+    function refreshPoiLayer() {
+      if (poiLayer) map.removeLayer(poiLayer);
+
+      // Cluster group for point markers only
+      clusterGroup = L.markerClusterGroup({
+        // Zoom-adaptive radius: keep broad clusters only while zoomed out.
+        // Once the island cluster starts splitting past 2 big dots, show POI logos directly.
+        maxClusterRadius: function (zoom) {
+          if (zoom <= 9)  return 9999; // entire island = 1 bubble
+          if (zoom <= 11) return 300;
+          return 1;
+        },
+        disableClusteringAtZoom: 12,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        animate: true,
+        iconCreateFunction: function (cluster) {
+          const count = cluster.getChildCount();
+          const size = count < 10 ? 'small' : count < 50 ? 'medium' : 'large';
+          return L.divIcon({
+            html: '<div><span>' + count + '</span></div>',
+            className: 'marker-cluster marker-cluster-' + size,
+            iconSize: [40, 40],
+          });
+        },
+      });
+
+      const isPointGeom = (f) => {
+        const t = f.geometry && f.geometry.type;
+        return t === 'Point' || t === 'MultiPoint';
+      };
+
+      // Pass 1 — lines & polygons only (never goes through cluster)
+      const gj = L.geoJSON(poiData, {
+        filter: (f) => !isPointGeom(f) && featureCategories(f).some((c) => selected.has(c)),
+        style: (f) => {
+          const t = f.geometry && f.geometry.type;
+          const networkStyle = networkStyleForFeature(f);
+          if (networkStyle) return networkStyle;
+          if (t === 'Polygon' || t === 'MultiPolygon') {
+            return { color: '#7a6030', weight: 1.25, fillColor: '#4a3a18', fillOpacity: 0.07 };
+          }
+          if (t === 'LineString' || t === 'MultiLineString') {
+            return { color: '#7a6030', weight: 2, opacity: 0.42 };
+          }
+          return {};
+        },
+        onEachFeature: (f, layer) => {
+          bindPoiPopupsAndTooltips(f, layer);
+          // Centroid marker for labelled polygon/line features
+          if (shouldAddGeometrySymbol(f) && layer.getBounds && typeof layer.getBounds === 'function') {
+            const b = layer.getBounds();
+            if (b && b.isValid && b.isValid()) {
+              const cat = primaryCategory(f);
+              const m = L.marker(b.getCenter(), { icon: divIconForCategory(cat) });
+              m.feature = f;
+              bindPoiPopupsAndTooltips(f, m);
+              clusterGroup.addLayer(m); // centroid symbols go into cluster too
+            }
+          }
+        },
+      });
+
+      // Pass 2 — point features go ONLY into the cluster group
+      const filteredPoints = (poiData.features || []).filter(
+        (f) => isPointGeom(f) && featureCategories(f).some((c) => selected.has(c))
+      );
+      filteredPoints.forEach((f) => {
+        const coords = f.geometry.coordinates;
+        const latlng = L.latLng(coords[1], coords[0]);
+        const cat = primaryCategory(f);
+        const m = L.marker(latlng, { icon: divIconForCategory(cat) });
+        m.feature = f;
+        bindPoiPopupsAndTooltips(f, m);
+        clusterGroup.addLayer(m);
+      });
+
+      // Assemble final layer
+      poiLayer = L.featureGroup();
+      poiLayer.addLayer(gj);
+      poiLayer.addLayer(clusterGroup);
+      poiLayer.addTo(map);
+      updateStatus();
+    }
+
+    function heatWeightForFeature(f) {
+      const p = f.properties || {};
+      const pop = Number(p.population);
+      if (Number.isFinite(pop) && pop > 0) {
+        return Math.min(1, 0.25 + Math.log10(pop + 1) / 5);
+      }
+
+      const cats = featureCategories(f);
+      let weight = 0;
+      cats.forEach((cat) => {
+        if (cat.indexOf('tourism:') === 0) weight = Math.max(weight, 0.72);
+        if (cat === 'tourism:hotel' || cat === 'tourism:guest_house' || cat === 'tourism:hostel') weight = Math.max(weight, 0.85);
+        if (cat === 'amenity:restaurant' || cat === 'amenity:cafe' || cat === 'amenity:fast_food') weight = Math.max(weight, 0.92);
+        if (cat === 'amenity:ferry_terminal' || cat.indexOf('public_transport:') === 0) weight = Math.max(weight, 0.95);
+        if (cat.indexOf('shop:') === 0) weight = Math.max(weight, 0.7);
+        if (cat === 'amenity:school' || cat === 'amenity:hospital' || cat === 'amenity:clinic') weight = Math.max(weight, 0.78);
+        if (cat === 'amenity:parking' || cat === 'amenity:fuel') weight = Math.max(weight, 0.58);
+      });
+      return weight || 0.42;
+    }
+
+    function shouldUseInHeatmap(f) {
+      const p = f.properties || {};
+      if (p.highway && !p.amenity && !p.public_transport) return false;
+      return isSearchablePlaceFeature(f) || Number(p.population) > 0;
+    }
+
+    function buildPopulationHeatLayer() {
+      if (!map || !poiData || !window.L || !L.heatLayer) return;
+      if (heatLayer && map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
+
+      const heatPoints = (poiData.features || [])
+        .filter(shouldUseInHeatmap)
+        .map((f) => {
+          const ll = featureLatLng(f);
+          return ll ? [ll.lat, ll.lng, heatWeightForFeature(f)] : null;
+        })
+        .filter(Boolean);
+
+      heatLayer = L.heatLayer(heatPoints, {
+        radius: 24,
+        blur: 20,
+        maxZoom: 15,
+        minOpacity: 0.28,
+        gradient: {
+          0.18: '#22c55e',
+          0.42: '#facc15',
+          0.68: '#f97316',
+          1.0: '#ef4444',
+        },
+      });
+
+      const heatToggle = document.getElementById('chk-heat');
+      if (!heatToggle || heatToggle.checked) heatLayer.addTo(map);
+    }
+
+
+    function invalidateMapSizeSoon() {
+      requestAnimationFrame(() => {
+        if (map) map.invalidateSize();
+        setTimeout(() => { if (map) map.invalidateSize(); }, 280);
+      });
+    }
+
+    function setAllFilters(enabled) {
+      document.querySelectorAll('.legend-item input[type=checkbox]').forEach((cb) => {
+        cb.checked = enabled;
+        const id = cb.dataset.cat;
+        if (enabled) selected.add(id);
+        else selected.delete(id);
+      });
+      syncAllSectionMasters();
+      refreshPoiLayer();
+    }
+
+    function initMap() {
+      const TILES = {
+        street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP',
+        }),
+        topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          maxZoom: 17,
+          attribution: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a>',
+        }),
+      };
+
+      map = L.map('map', { zoomControl: true, layers: [TILES.street] });
+      let activeBase = TILES.street;
+
+      window.switchBaseLayer = function(name, btn) {
+        map.removeLayer(activeBase);
+        activeBase = TILES[name];
+        map.addLayer(activeBase);
+        document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      };
+
+      boundaryLayer = L.geoJSON(null, {
+        style: { color: '#f59e0b', weight: 2.5, fillOpacity: 0.05, fillColor: '#f59e0b' },
+        onEachFeature: (f, layer) => layer.bindPopup('Tsushima Island Boundary'),
+      }).addTo(map);
+
+      document.getElementById('chk-boundary').addEventListener('change', function() {
+        if (this.checked) boundaryLayer.addTo(map); else map.removeLayer(boundaryLayer);
+      });
+      document.getElementById('chk-poi').addEventListener('change', function() {
+        if (this.checked) { if (poiLayer) poiLayer.addTo(map); }
+        else { if (poiLayer) map.removeLayer(poiLayer); }
+      });
+      document.getElementById('chk-heat').addEventListener('change', function() {
+        if (!heatLayer) buildPopulationHeatLayer();
+        if (this.checked) { if (heatLayer) heatLayer.addTo(map); }
+        else { if (heatLayer && map.hasLayer(heatLayer)) map.removeLayer(heatLayer); }
+      });
+
+      // â”€â”€ MY LOCATION CONTROL â”€â”€
+      const LocateControl = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd() {
+          const btn = L.DomUtil.create('div', 'leaflet-bar leaflet-control leaflet-control-locate');
+          btn.style.cssText = 'cursor:pointer;background:#140a00;border:1px solid rgba(184,146,42,0.3)';
+          btn.title = 'Show my location';
+          btn.innerHTML = '<a style="color:#e8c76a;font-size:1.1rem;display:flex;align-items:center;justify-content:center;width:30px;height:30px" title="My Location">📍</a>';
+          L.DomEvent.on(btn, 'click', L.DomEvent.stopPropagation)
+                    .on(btn, 'click', L.DomEvent.preventDefault)
+                    .on(btn, 'click', () => locateMe());
+          return btn;
+        }
+      });
+      new LocateControl().addTo(map);
+    } // END initMap
+
+    // â”€â”€ ROUTE PLANNER ENGINE â”€â”€
+    let userLatLng = null;
+    let userMarker = null;
+    let routeLayer = null;
+    let routeInfoEl = null;
+    let routeStart = null;
+    let routeEnd = null;
+    let routeResults = [];
+    let routeSelectedIndex = 0;
+    let routePoiIndex = [];
+    const ROUTE_COLORS = ['#e8c76a', '#c8921e', '#d4607a', '#b8922a', '#7a5400'];
+
+    function getRouteInfoEl() {
+      if (!routeInfoEl) {
+        routeInfoEl = document.createElement('div');
+        routeInfoEl.id = 'route-info';
+        routeInfoEl.style.cssText = [
+          'position:fixed;bottom:24px;left:50%;transform:translateX(-50%)',
+          'background:#140a00;border:1px solid rgba(184,146,42,0.35);border-radius:12px',
+          'padding:10px 18px;z-index:5000;font-family:Inter,sans-serif;font-size:0.8rem',
+          'color:#f3e7c2;display:none;align-items:center;gap:12px;max-width:min(720px,calc(100vw - 24px))',
+          'box-shadow:0 8px 32px rgba(0,0,0,0.5);backdrop-filter:blur(8px)'
+        ].join(';');
+        document.body.appendChild(routeInfoEl);
+      }
+      return routeInfoEl;
+    }
+
+    function showRouteInfo(html) {
+      const el = getRouteInfoEl();
+      el.style.display = 'flex';
+      el.innerHTML = html +
+        ' <button onclick="clearRoute()" style="margin-left:6px;background:rgba(255,255,255,0.08);' +
+        'border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:#b8a36a;' +
+        'font-family:Inter,sans-serif;font-size:0.72rem;padding:3px 8px;cursor:pointer">âœ• Clear</button>';
+    }
+
+    function hideRouteInfo() {
+      const el = getRouteInfoEl();
+      el.style.display = 'none';
+    }
+
+    function featureLatLng(f) {
+      const g = f && f.geometry;
+      if (!g) return null;
+      if (g.type === 'Point' && g.coordinates && g.coordinates.length >= 2) {
+        const lng = Number(g.coordinates[0]);
+        const lat = Number(g.coordinates[1]);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) return L.latLng(lat, lng);
+      }
+      const layer = L.geoJSON(f);
+      const b = layer.getBounds && layer.getBounds();
+      return b && b.isValid && b.isValid() ? b.getCenter() : null;
+    }
+
+    function isSearchablePlaceFeature(f) {
+      const p = f.properties || {};
+      if (p.highway) return false;
+      if (p.aeroway && !['aerodrome', 'terminal', 'helipad'].includes(String(p.aeroway))) return false;
+      return featureCategories(f).some((cat) => THEME_BY_CATEGORY[cat]);
+    }
+
+    function routePointForFeature(f) {
+      const latlng = featureLatLng(f);
+      if (!latlng) return null;
+      const p = f.properties || {};
+      const cat = primaryCategory(f);
+      const typeLabel = typeLabelForCategory(cat);
+      const nameRaw = (p.name && String(p.name).trim()) ? String(p.name).trim() : '';
+      const name = nameRaw || ('Unnamed ' + typeLabel);
+      const sym = symbolForCategory(cat);
+      return {
+        name, typeLabel, cat, sym,
+        lat: latlng.lat,
+        lng: latlng.lng,
+        feature: f,
+        searchText: [name, typeLabel, cat.replace(/[:_]/g, ' ')].join(' ').toLowerCase()
+      };
+    }
+
+    function buildRoutePoiIndex(features) {
+      routePoiIndex = (features || [])
+        .filter(isSearchablePlaceFeature)
+        .map(routePointForFeature)
+        .filter(Boolean)
+        .sort((a, b) => {
+          const an = a.name.startsWith('Unnamed ') ? 1 : 0;
+          const bn = b.name.startsWith('Unnamed ') ? 1 : 0;
+          if (an !== bn) return an - bn;
+          return a.name.localeCompare(b.name);
+        });
+    }
+
+    function routeItemLabel(item) {
+      return item ? (item.name || item.typeLabel || 'Selected place') : '';
+    }
+
+    function formatDistance(meters) {
+      if (!Number.isFinite(meters)) return '-';
+      return meters >= 1000 ? (meters / 1000).toFixed(1) + ' km' : Math.round(meters) + ' m';
+    }
+
+    function formatDuration(seconds) {
+      if (!Number.isFinite(seconds)) return '-';
+      const mins = Math.max(1, Math.round(seconds / 60));
+      if (mins < 60) return mins + ' min';
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h + ' hr' + (m ? ' ' + m + ' min' : '');
+    }
+
+    function googleDirectionsUrl(start, end) {
+      const origin = encodeURIComponent(start.lat + ',' + start.lng);
+      const destination = encodeURIComponent(end.lat + ',' + end.lng);
+      return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`;
+    }
+
+    function routeEndpointIcon(role) {
+      const label = role === 'start' ? 'A' : 'B';
+      const cls = role === 'start' ? 'start' : 'end';
+      return L.divIcon({
+        className: '',
+        html: '<span class="route-endpoint-marker ' + cls + '">' + label + '</span>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+    }
+
+    function clearRouteDrawing() {
+      if (routeLayer && map) map.removeLayer(routeLayer);
+      routeLayer = null;
+      routeResults = [];
+      routeSelectedIndex = 0;
+      const list = document.getElementById('route-alt-list');
+      if (list) list.innerHTML = '';
+      hideRouteInfo();
+    }
+
+    function updateRouteControls() {
+      const canRoute = !!(routeStart && routeEnd);
+      const findBtn = document.getElementById('route-find');
+      const gmapsBtn = document.getElementById('route-gmaps');
+      const summary = document.getElementById('route-summary');
+      if (findBtn) findBtn.disabled = !canRoute;
+      if (gmapsBtn) gmapsBtn.disabled = !canRoute;
+      if (!summary || routeResults.length) return;
+      if (routeStart && routeEnd) {
+        summary.innerHTML = escapeHtml(routeItemLabel(routeStart)) + ' â†’ ' + escapeHtml(routeItemLabel(routeEnd));
+      } else if (routeStart) {
+        summary.textContent = 'Choose destination.';
+      } else if (routeEnd) {
+        summary.textContent = 'Choose start place.';
+      } else {
+        summary.textContent = 'Select two places.';
+      }
+    }
+
+    function closeRouteSuggestions(role) {
+      const list = document.getElementById(role === 'start' ? 'route-start-list' : 'route-end-list');
+      if (list) {
+        list.classList.remove('open');
+        list.innerHTML = '';
+      }
+    }
+
+    function closeAllRouteSuggestions() {
+      closeRouteSuggestions('start');
+      closeRouteSuggestions('end');
+    }
+
+    function setRouteEndpoint(role, item, shouldPan = true) {
+      if (!item) return;
+      if (role === 'start') routeStart = item;
+      else routeEnd = item;
+      const input = document.getElementById(role === 'start' ? 'route-start-input' : 'route-end-input');
+      if (input) input.value = routeItemLabel(item);
+      closeRouteSuggestions(role);
+      clearRouteDrawing();
+      updateRouteControls();
+      const layout = document.getElementById('layout');
+      if (layout) layout.classList.remove('sidebar-hidden');
+      const panel = document.getElementById('route-panel');
+      if (panel) panel.scrollIntoView({ block: 'nearest' });
+      if (shouldPan && map) map.setView([item.lat, item.lng], Math.max(map.getZoom(), 14), { animate: true });
+      if (role === 'start' && !routeEnd) document.getElementById('route-end-input').focus();
+      if (role === 'end' && !routeStart) document.getElementById('route-start-input').focus();
+    }
+
+    window.setRouteEndpointFromPoint = function(role, lat, lng, name, typeLabel) {
+      const item = {
+        name: name || typeLabel || 'Selected place',
+        typeLabel: typeLabel || 'Selected place',
+        cat: 'selected',
+        sym: '📍',
+        lat: Number(lat),
+        lng: Number(lng),
+        searchText: ''
+      };
+      if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+      setRouteEndpoint(role, item);
+    };
+
+    window.routeToPoint = function(destLat, destLng, destName) {
+      window.setRouteEndpointFromPoint('end', destLat, destLng, destName, 'Selected place');
+    };
+
+    function renderRouteSuggestions(role, items) {
+      const list = document.getElementById(role === 'start' ? 'route-start-list' : 'route-end-list');
+      if (!list) return;
+      list.innerHTML = '';
+      if (!items.length) {
+        list.classList.remove('open');
+        return;
+      }
+      items.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'route-suggest-item';
+        btn.innerHTML =
+          '<span class="route-suggest-icon">' + item.sym + '</span>' +
+          '<span class="route-suggest-text">' +
+            '<span class="route-suggest-name">' + escapeHtml(routeItemLabel(item)) + '</span>' +
+            '<span class="route-suggest-type">' + escapeHtml(item.typeLabel) + '</span>' +
+          '</span>';
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          setRouteEndpoint(role, item);
+        });
+        list.appendChild(btn);
+      });
+      list.classList.add('open');
+    }
+
+    function setupRouteInput(role) {
+      const input = document.getElementById(role === 'start' ? 'route-start-input' : 'route-end-input');
+      const list = document.getElementById(role === 'start' ? 'route-start-list' : 'route-end-list');
+      if (!input || !list) return;
+      let focusIdx = -1;
+      const refreshFocus = () => {
+        list.querySelectorAll('.route-suggest-item').forEach((el, i) => {
+          el.classList.toggle('route-focused', i === focusIdx);
+        });
+      };
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        if (role === 'start') routeStart = null;
+        else routeEnd = null;
+        clearRouteDrawing();
+        updateRouteControls();
+        if (q.length < 2) {
+          closeRouteSuggestions(role);
+          return;
+        }
+        if (!routePoiIndex.length && poiData && poiData.features) buildRoutePoiIndex(poiData.features);
+        const matches = routePoiIndex
+          .filter(item => item.searchText.indexOf(q) !== -1)
+          .sort((a, b) => {
+            const al = routeItemLabel(a).toLowerCase();
+            const bl = routeItemLabel(b).toLowerCase();
+            const as = al.startsWith(q) ? 0 : 1;
+            const bs = bl.startsWith(q) ? 0 : 1;
+            return as - bs || al.localeCompare(bl);
+          })
+          .slice(0, 8);
+        focusIdx = -1;
+        renderRouteSuggestions(role, matches);
+      });
+      input.addEventListener('keydown', (ev) => {
+        const items = list.querySelectorAll('.route-suggest-item');
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          focusIdx = Math.min(focusIdx + 1, items.length - 1);
+          refreshFocus();
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          focusIdx = Math.max(focusIdx - 1, -1);
+          refreshFocus();
+        } else if (ev.key === 'Enter') {
+          if (focusIdx >= 0 && items[focusIdx]) {
+            ev.preventDefault();
+            items[focusIdx].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+          }
+        } else if (ev.key === 'Escape') {
+          closeRouteSuggestions(role);
+        }
+      });
+      input.addEventListener('blur', () => setTimeout(() => closeRouteSuggestions(role), 160));
+    }
+
+    function initRoutePlanner() {
+      setupRouteInput('start');
+      setupRouteInput('end');
+      document.getElementById('route-find').addEventListener('click', findRoutesBetweenSelectedPlaces);
+      document.getElementById('route-gmaps').addEventListener('click', () => window.openSelectedGoogleMapsRoute());
+      document.getElementById('route-swap').addEventListener('click', () => {
+        const oldStart = routeStart;
+        routeStart = routeEnd;
+        routeEnd = oldStart;
+        document.getElementById('route-start-input').value = routeItemLabel(routeStart);
+        document.getElementById('route-end-input').value = routeItemLabel(routeEnd);
+        clearRouteDrawing();
+        updateRouteControls();
+      });
+      document.getElementById('route-clear').addEventListener('click', () => window.clearRoute());
+      document.querySelector('.sidebar-scroll').addEventListener('scroll', closeAllRouteSuggestions, { passive: true });
+      updateRouteControls();
+    }
+
+    function routeStyle(index, activeIndex) {
+      const active = index === activeIndex;
+      return {
+        color: ROUTE_COLORS[index % ROUTE_COLORS.length],
+        weight: active ? 6 : 4,
+        opacity: active ? 0.95 : 0.48,
+        dashArray: active ? null : '7 8',
+        lineCap: 'round',
+        lineJoin: 'round'
+      };
+    }
+
+    function drawRouteResults(fitBounds) {
+      if (routeLayer && map) map.removeLayer(routeLayer);
+      routeLayer = L.featureGroup();
+      routeResults.forEach((route, index) => {
+        const line = L.geoJSON(route.geometry, { style: routeStyle(index, routeSelectedIndex) });
+        line.eachLayer(layer => {
+          layer.on('click', () => selectRouteResult(index, false));
+          layer.bindTooltip((index === 0 ? 'Best route' : 'Alternative ' + index) + ': ' + formatDistance(route.distance) + ', ' + formatDuration(route.duration), {
+            sticky: true,
+            direction: 'top',
+            className: 'poi-tooltip'
+          });
+        });
+        routeLayer.addLayer(line);
+      });
+      if (routeStart) {
+        routeLayer.addLayer(L.marker([routeStart.lat, routeStart.lng], { icon: routeEndpointIcon('start'), zIndexOffset: 1300 })
+          .bindTooltip('A: ' + routeItemLabel(routeStart), { direction: 'top', className: 'poi-tooltip' }));
+      }
+      if (routeEnd) {
+        routeLayer.addLayer(L.marker([routeEnd.lat, routeEnd.lng], { icon: routeEndpointIcon('end'), zIndexOffset: 1300 })
+          .bindTooltip('B: ' + routeItemLabel(routeEnd), { direction: 'top', className: 'poi-tooltip' }));
+      }
+      routeLayer.addTo(map);
+      if (fitBounds) {
+        const b = routeLayer.getBounds();
+        if (b.isValid()) map.fitBounds(b, { padding: [54, 54] });
+      }
+    }
+
+    function renderRouteResultList() {
+      const list = document.getElementById('route-alt-list');
+      const summary = document.getElementById('route-summary');
+      if (!list || !summary) return;
+      list.innerHTML = '';
+      routeResults.forEach((route, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'route-alt-item' + (index === routeSelectedIndex ? ' active' : '');
+        btn.innerHTML =
+          '<span>' +
+            '<span class="route-alt-title">' + (index === 0 ? 'Best route' : 'Alternative ' + index) + '</span>' +
+            '<span class="route-alt-meta">' + formatDistance(route.distance) + ' · ' + formatDuration(route.duration) + '</span>' +
+          '</span>' +
+          '<span class="route-alt-badge">' + (index === routeSelectedIndex ? 'Shown' : 'View') + '</span>';
+        btn.addEventListener('click', () => selectRouteResult(index, false));
+        list.appendChild(btn);
+      });
+      const current = routeResults[routeSelectedIndex] || routeResults[0];
+      const count = routeResults.length;
+      summary.innerHTML =
+        '<strong>' + count + '</strong> route' + (count === 1 ? '' : 's') + ' found · ' +
+        '<strong>' + formatDistance(current.distance) + '</strong> · ' +
+        '<strong>' + formatDuration(current.duration) + '</strong>';
+      showRouteInfo(
+        '<strong>' + escapeHtml(routeItemLabel(routeStart)) + '</strong> â†’ ' +
+        '<strong>' + escapeHtml(routeItemLabel(routeEnd)) + '</strong> · ' +
+        formatDistance(current.distance) + ' · ' + formatDuration(current.duration) +
+        ' <button onclick="openSelectedGoogleMapsRoute()" style="margin-left:6px;background:#7a5400;' +
+        'border:none;border-radius:6px;color:#fff;font-family:Inter,sans-serif;font-size:0.72rem;' +
+        'padding:3px 8px;cursor:pointer">Google Maps</button>'
+      );
+    }
+
+    function selectRouteResult(index, fitBounds) {
+      routeSelectedIndex = index;
+      drawRouteResults(fitBounds);
+      renderRouteResultList();
+    }
+
+    async function findRoutesBetweenSelectedPlaces() {
+      if (!routeStart || !routeEnd) return;
+      if (Math.abs(routeStart.lat - routeEnd.lat) < 0.000001 && Math.abs(routeStart.lng - routeEnd.lng) < 0.000001) {
+        alert('Please choose two different places.');
+        return;
+      }
+      clearRouteDrawing();
+      document.getElementById('route-summary').textContent = 'Finding routes...';
+      document.getElementById('status').textContent = '🧭 Finding route alternatives...';
+      const url = `https://router.project-osrm.org/route/v1/driving/${routeStart.lng},${routeStart.lat};${routeEnd.lng},${routeEnd.lat}` +
+        `?overview=full&geometries=geojson&steps=true&alternatives=true`;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Routing service error');
+        const data = await response.json();
+        if (data.code && data.code !== 'Ok') throw new Error(data.message || data.code);
+        if (!data.routes || !data.routes.length) throw new Error('No route found');
+        routeResults = data.routes.slice().sort((a, b) => a.duration - b.duration);
+        routeSelectedIndex = 0;
+        drawRouteResults(true);
+        renderRouteResultList();
+        document.getElementById('status').textContent =
+          '✅ ' + routeResults.length + ' route' + (routeResults.length === 1 ? '' : 's') + ' found';
+      } catch (err) {
+        const summary = document.getElementById('route-summary');
+        if (summary) summary.textContent = 'Route service unavailable.';
+        document.getElementById('status').textContent = '⚠️ Route fetch failed';
+        routeLayer = L.featureGroup([
+          L.polyline([[routeStart.lat, routeStart.lng], [routeEnd.lat, routeEnd.lng]], {
+            color: '#f59e0b',
+            weight: 3,
+            dashArray: '8 6',
+            opacity: 0.8
+          }),
+          L.marker([routeStart.lat, routeStart.lng], { icon: routeEndpointIcon('start'), zIndexOffset: 1300 }),
+          L.marker([routeEnd.lat, routeEnd.lng], { icon: routeEndpointIcon('end'), zIndexOffset: 1300 })
+        ]).addTo(map);
+        const b = routeLayer.getBounds();
+        if (b.isValid()) map.fitBounds(b, { padding: [54, 54] });
+      }
+    }
+
+    window.openSelectedGoogleMapsRoute = function() {
+      if (!routeStart || !routeEnd) return;
+      window.open(googleDirectionsUrl(routeStart, routeEnd), '_blank');
+    };
+
+    window.openGoogleMaps = function(destLat, destLng) {
+      if (routeStart) {
+        const dest = { lat: Number(destLat), lng: Number(destLng) };
+        if (Number.isFinite(dest.lat) && Number.isFinite(dest.lng)) {
+          window.open(googleDirectionsUrl(routeStart, dest), '_blank');
+          return;
+        }
+      }
+      window.open(`https://www.google.com/maps/search/?api=1&query=${destLat},${destLng}`, '_blank');
+    };
+
+    window.clearRoute = function() {
+      clearRouteDrawing();
+      routeStart = null;
+      routeEnd = null;
+      document.getElementById('route-start-input').value = '';
+      document.getElementById('route-end-input').value = '';
+      updateRouteControls();
+    };
+
+    function locateMe(callback) {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+      const status = document.getElementById('status');
+      status.textContent = '📍 Getting your location…';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          userLatLng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+          status.textContent = '✅ Location found';
+          if (userMarker) map.removeLayer(userMarker);
+          userMarker = L.marker(userLatLng, {
+            icon: L.divIcon({
+              className: '',
+              html: '<div class="user-location-marker"></div>',
+              iconSize: [16, 16], iconAnchor: [8, 8]
+            }),
+            zIndexOffset: 1000
+          }).addTo(map);
+          userMarker.bindPopup('<strong>📍 Your Location</strong>').openPopup();
+          map.setView(userLatLng, Math.max(map.getZoom(), 13), { animate: true });
+          if (callback) callback(userLatLng);
+        },
+        err => {
+          status.textContent = '⚠️ Location error: ' + err.message;
+          alert('Could not get your location: ' + err.message + '\n\nMake sure location permission is allowed in your browser.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function collectThemeCategories(features) {
+      const available = new Set();
+      for (const f of features) {
+        for (const c of featureCategories(f)) {
+          if (THEME_BY_CATEGORY[c]) available.add(c);
+        }
+      }
+      const by = {};
+      THEME_FILTERS.forEach((theme) => {
+        by[theme.key] = theme.cats.filter((cat) => available.has(cat));
+      });
+      return by;
+    }
+
+    let osmBoundaryRing = null;
+
+    function extractPolygonOuterRing(boundaryFc) {
+      if (!boundaryFc || !boundaryFc.features || !boundaryFc.features.length) return null;
+      const g = boundaryFc.features[0].geometry;
+      if (!g) return null;
+      if (g.type === 'Polygon' && g.coordinates && g.coordinates[0]) return g.coordinates[0];
+      if (g.type === 'MultiPolygon' && g.coordinates && g.coordinates[0] && g.coordinates[0][0]) {
+        return g.coordinates[0][0];
+      }
+      return null;
+    }
+
+    let activeStatCats = null;
+
+    function applyStatFilter(cats) {
+      activeStatCats = cats;
+      // uncheck everything, then check only matching cats
+      document.querySelectorAll('.legend-item input[type=checkbox]').forEach(cb => {
+        const on = cats.includes(cb.dataset.cat);
+        cb.checked = on;
+        if (on) selected.add(cb.dataset.cat);
+        else selected.delete(cb.dataset.cat);
+      });
+      syncAllSectionMasters();
+      refreshPoiLayer();
+    }
+
+    window.resetStatFilter = function() {
+      activeStatCats = null;
+      document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('stat-active'));
+      document.getElementById('stat-reset').classList.remove('visible');
+      setAllFilters(true);
+    };
+
+    function buildStats(features) {
+      const HIGHLIGHTS = THEME_FILTERS.map((theme) => ({
+        cats: theme.cats,
+        icon: theme.icon,
+        label: theme.title,
+      }));
+
+      const themedFeatures = features.filter((f) =>
+        featureCategories(f).some((cat) => THEME_BY_CATEGORY[cat])
+      );
+
+      document.getElementById('stat-total').textContent = themedFeatures.length.toLocaleString();
+
+      const grid = document.getElementById('stats-grid');
+      const resetBtn = document.getElementById('stat-reset');
+      grid.innerHTML = '';
+
+      HIGHLIGHTS.forEach(h => {
+        const count = features.filter((f) => {
+          const cats = featureCategories(f);
+          return cats.some((cat) => h.cats.includes(cat));
+        }).length;
+        const card = document.createElement('div');
+        card.className = 'stat-card';
+        card.title = 'Click to filter map to ' + h.label;
+        card.innerHTML =
+          '<span class="stat-icon">' + h.icon + '</span>' +
+          '<div class="stat-info">' +
+            '<div class="stat-num">' + count + '</div>' +
+            '<div class="stat-label">' + h.label + '</div>' +
+          '</div>';
+
+        card.addEventListener('click', () => {
+          const isActive = card.classList.contains('stat-active');
+          // deactivate all
+          document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('stat-active'));
+          if (isActive) {
+            // toggle off â†’ show all
+            resetBtn.classList.remove('visible');
+            window.resetStatFilter();
+          } else {
+            card.classList.add('stat-active');
+            resetBtn.classList.add('visible');
+            applyStatFilter(h.cats);
+          }
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    /* â”€â”€ POI NAME AUTOCOMPLETE ENGINE â”€â”€ */
+    (function initAutocomplete() {
+      const inp = document.getElementById('legend-search');
+      const list = document.getElementById('ac-list');
+      let poiIndex = []; // built from poiData after load
+      let expandedSearchMarker = null;
+      let focusIdx = -1;
+
+      // Build searchable index from actual POI features
+      window.buildPoiIndex = function() {
+        if (!poiData || !poiData.features) return;
+        poiIndex = [];
+        poiData.features.forEach(f => {
+          if (!isSearchablePlaceFeature(f)) return;
+          const p = f.properties || {};
+          const name = (p.name && String(p.name).trim()) ? String(p.name).trim() : null;
+          const cat = primaryCategory(f);
+          const typeLabel = typeLabelForCategory(cat);
+          const sym = SYMBOL_MAP[cat] || SYMBOL_MAP['default'] || '📍';
+          const coords = f.geometry && f.geometry.coordinates;
+          if (!coords) return;
+
+          // Include named POIs (primary) and type-only entries (secondary)
+          const searchText = [
+            name || '',
+            typeLabel,
+            cat.replace(/[:_]/g, ' '),
+          ].join(' ').toLowerCase();
+
+          poiIndex.push({ name, typeLabel, cat, sym, searchText, coords, feature: f });
+        });
+      };
+
+      function highlight(text, q) {
+        if (!q || !text) return escapeHtml(text || '');
+        const idx = text.toLowerCase().indexOf(q.toLowerCase());
+        if (idx === -1) return escapeHtml(text);
+        return escapeHtml(text.slice(0, idx)) +
+          '<mark>' + escapeHtml(text.slice(idx, idx + q.length)) + '</mark>' +
+          escapeHtml(text.slice(idx + q.length));
+      }
+
+      function positionList() {
+        const rect = inp.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const listH = Math.min(240, poiIndex.length * 48 + 40);
+        if (spaceBelow < listH + 8 && rect.top > listH) {
+          // open upward
+          list.style.top = '';
+          list.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+        } else {
+          list.style.bottom = '';
+          list.style.top = (rect.bottom + 4) + 'px';
+        }
+        list.style.left = rect.left + 'px';
+        list.style.width = rect.width + 'px';
+      }
+
+      function closeList() {
+        list.classList.remove('open');
+        list.innerHTML = '';
+        focusIdx = -1;
+      }
+
+      function clearExpandedMarker() {
+        if (!expandedSearchMarker) return;
+        const el = expandedSearchMarker.getElement && expandedSearchMarker.getElement();
+        if (el) el.classList.remove('poi-result-expanded');
+        if (expandedSearchMarker.setZIndexOffset) {
+          expandedSearchMarker.setZIndexOffset(expandedSearchMarker._searchPrevZIndexOffset || 0);
+        }
+        expandedSearchMarker = null;
+      }
+
+      function expandMarker(marker) {
+        clearExpandedMarker();
+        expandedSearchMarker = marker;
+        if (marker.setZIndexOffset) {
+          marker._searchPrevZIndexOffset = marker.options.zIndexOffset || 0;
+          marker.setZIndexOffset(1200);
+        }
+        const el = marker.getElement && marker.getElement();
+        if (el) el.classList.add('poi-result-expanded');
+        marker.once('popupclose', () => {
+          if (expandedSearchMarker === marker) clearExpandedMarker();
+        });
+      }
+
+      function ensurePoiIsVisible(item) {
+        let changed = false;
+        if (!selected.has(item.cat)) {
+          selected.add(item.cat);
+          document.querySelectorAll('.legend-item input[type=checkbox]').forEach(cb => {
+            if (cb.dataset.cat === item.cat) cb.checked = true;
+          });
+          syncAllSectionMasters();
+          changed = true;
+        }
+        const poiToggle = document.getElementById('chk-poi');
+        if (poiToggle && !poiToggle.checked) {
+          poiToggle.checked = true;
+          changed = true;
+        }
+        if (changed) refreshPoiLayer();
+        if (poiToggle && poiLayer && !map.hasLayer(poiLayer)) poiLayer.addTo(map);
+      }
+
+      function findFeatureMarker(feature) {
+        let fallbackLayer = null;
+        const visit = (layer) => {
+          if (!layer) return null;
+          if (layer.feature === feature) {
+            if (layer.getLatLng) return layer;
+            fallbackLayer = fallbackLayer || layer;
+          }
+          if (layer.eachLayer) {
+            let found = null;
+            layer.eachLayer(child => {
+              if (!found) found = visit(child);
+            });
+            if (found) return found;
+          }
+          return null;
+        };
+        return visit(poiLayer) || fallbackLayer;
+      }
+
+      function fallbackLatLngForFeature(feature, coords) {
+        if (coords && typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+          return L.latLng(coords[1], coords[0]);
+        }
+        const layer = L.geoJSON(feature);
+        const b = layer.getBounds && layer.getBounds();
+        return b && b.isValid && b.isValid() ? b.getCenter() : null;
+      }
+
+      function flyToFeature(item) {
+        ensurePoiIsVisible(item);
+        const marker = findFeatureMarker(item.feature);
+        const latlng = marker && marker.getLatLng
+          ? marker.getLatLng()
+          : fallbackLatLngForFeature(item.feature, item.coords);
+        if (!latlng) return;
+
+        map.setView(latlng, 16, { animate: true, duration: 0.6 });
+        if (marker && marker.openPopup) {
+          setTimeout(() => {
+            expandMarker(marker);
+            marker.openPopup();
+          }, 420);
+        }
+      }
+
+      function selectItem(item) {
+        inp.value = item.name || item.typeLabel;
+        closeList();
+        flyToFeature(item);
+      }
+
+      function renderList(items, q) {
+        list.innerHTML = '';
+        focusIdx = -1;
+
+        if (items.length === 0) { closeList(); return; }
+
+        // Group: named POIs first, then type matches
+        const named = items.filter(i => i.name);
+        const typed = items.filter(i => !i.name);
+
+        const addGroup = (label, arr) => {
+          if (!arr.length) return;
+          const lbl = document.createElement('div');
+          lbl.className = 'ac-group-label';
+          lbl.textContent = label;
+          list.appendChild(lbl);
+          arr.slice(0, 6).forEach(item => {
+            const el = document.createElement('div');
+            el.className = 'ac-item';
+            el.setAttribute('role', 'option');
+            const displayName = item.name || item.typeLabel;
+            el.innerHTML =
+              '<span class="ac-icon">' + item.sym + '</span>' +
+              '<span class="ac-label">' +
+                '<span style="display:block;font-weight:600">' + highlight(displayName, q) + '</span>' +
+                '<span style="display:block;font-size:0.6rem;color:var(--text-dim)">' + escapeHtml(item.typeLabel) + '</span>' +
+              '</span>';
+            el.addEventListener('mousedown', e => { e.preventDefault(); selectItem(item); });
+            list.appendChild(el);
+          });
+        };
+
+        addGroup('📍 Named Places', named);
+        addGroup('🏷️ By Type', typed);
+
+        list.classList.add('open');
+        positionList();
+        updateFocus();
+      }
+
+      function updateFocus() {
+        const items = list.querySelectorAll('.ac-item');
+        items.forEach((el, i) => el.classList.toggle('ac-focused', i === focusIdx));
+      }
+
+      inp.addEventListener('input', () => {
+        const q = inp.value.trim();
+        if (q.length < 2) { closeList(); return; }
+        if (!poiIndex.length) window.buildPoiIndex();
+
+        const ql = q.toLowerCase();
+        const matches = poiIndex.filter(item =>
+          item.searchText.indexOf(ql) !== -1
+        );
+
+        // Sort: name-starts-with first, then name-contains, then type-contains
+        matches.sort((a, b) => {
+          const an = (a.name || '').toLowerCase();
+          const bn = (b.name || '').toLowerCase();
+          const aStarts = an.startsWith(ql) ? 0 : 1;
+          const bStarts = bn.startsWith(ql) ? 0 : 1;
+          return aStarts - bStarts;
+        });
+
+        renderList(matches.slice(0, 12), q);
+      });
+
+      inp.addEventListener('keydown', e => {
+        const items = list.querySelectorAll('.ac-item');
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          focusIdx = Math.min(focusIdx + 1, items.length - 1);
+          updateFocus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          focusIdx = Math.max(focusIdx - 1, -1);
+          updateFocus();
+        } else if (e.key === 'Enter') {
+          if (focusIdx >= 0 && items[focusIdx]) {
+            items[focusIdx].dispatchEvent(new MouseEvent('mousedown'));
+          } else { closeList(); }
+        } else if (e.key === 'Escape') {
+          inp.value = '';
+          closeList();
+        }
+      });
+
+      inp.addEventListener('blur', () => setTimeout(closeList, 180));
+      document.querySelector('.sidebar-scroll').addEventListener('scroll', closeList, { passive: true });
+    })();
+
+    document.getElementById('btn-sidebar-hide').addEventListener('click', () => {
+      document.getElementById('layout').classList.add('sidebar-hidden');
+      invalidateMapSizeSoon();
+    });
+    document.getElementById('btn-sidebar-show').addEventListener('click', () => {
+      document.getElementById('layout').classList.remove('sidebar-hidden');
+      invalidateMapSizeSoon();
+    });
+
+    document.getElementById('btn-filter-all').addEventListener('click', () => {
+      document.querySelectorAll('.group-pill').forEach(p => p.classList.remove('pill-active'));
+      setAllFilters(true);
+    });
+    document.getElementById('btn-filter-none').addEventListener('click', () => {
+      document.querySelectorAll('.group-pill').forEach(p => p.classList.remove('pill-active'));
+      setAllFilters(false);
+    });
+
+    // Accordion toggle
+    document.getElementById('legend-acc-btn').addEventListener('click', () => {
+      const btn = document.getElementById('legend-acc-btn');
+      const wrap = document.getElementById('legend-detail-wrap');
+      btn.classList.toggle('open');
+      wrap.classList.toggle('open');
+    });
+
+    const GROUP_ICON = {
+      amenity: '\ud83c\udfd7\ufe0f', building: '\u26e9\ufe0f', shop: '\ud83d\udecd\ufe0f',
+      healthcare: '\ud83c\udfe5', tourism: '\ud83d\uddfa\ufe0f', leisure: '\u26bd',
+      office: '\ud83c\udfe2', craft: '\ud83d\udd28',
+    };
+
+    function buildGroupPills() {
+      const container = document.getElementById('group-pills');
+      if (!container) return;
+      container.innerHTML = '';
+      TAG_KEYS.forEach(key => {
+        const hasCats = document.querySelectorAll('.legend-item input[type=checkbox]').length > 0;
+        if (!hasCats) return;
+        const hasGroup = [...document.querySelectorAll('.legend-item input[type=checkbox]')]
+          .some(cb => cb.dataset.cat && cb.dataset.cat.startsWith(key + ':'));
+        if (!hasGroup) return;
+        const pill = document.createElement('button');
+        pill.className = 'group-pill';
+        pill.dataset.group = key;
+        pill.textContent = (GROUP_ICON[key] || '\ud83d\udccc') + ' ' + (GROUP_TITLE[key] || key);
+        pill.addEventListener('click', () => {
+          const isActive = pill.classList.contains('pill-active');
+          document.querySelectorAll('.group-pill').forEach(p => p.classList.remove('pill-active'));
+          if (isActive) {
+            setAllFilters(true);
+          } else {
+            pill.classList.add('pill-active');
+            document.querySelectorAll('.legend-item input[type=checkbox]').forEach(cb => {
+              const on = cb.dataset.cat && cb.dataset.cat.startsWith(key + ':');
+              cb.checked = on;
+              if (on) selected.add(cb.dataset.cat);
+              else selected.delete(cb.dataset.cat);
+            });
+            syncAllSectionMasters();
+            refreshPoiLayer();
+          }
+        });
+        container.appendChild(pill);
+      });
+    }
+
+    function bootstrapMapApp() {
+    initMap();
+    initRoutePlanner();
+
+    Promise.all([
+      fetch('data/tsushima_batas.geojson').then((r) => {
+        if (!r.ok) throw new Error('Batas file not found');
+        return r.json();
+      }),
+      fetch('data/poi_tsushima.geojson').then((r) => {
+        if (!r.ok) throw new Error('POI file not found');
+        return r.json();
+      }),
+      fetch('data/tsushima_access_network.geojson').then((r) => {
+        if (!r.ok) throw new Error('Access network file not found');
+        return r.json();
+      }),
+    ]).then(([boundary, poi, network]) => {
+      poiData = {
+        type: 'FeatureCollection',
+        features: [
+          ...((poi && poi.features) || []),
+          ...((network && network.features) || []),
+        ],
+      };
+      boundaryLayer.addData(boundary);
+      osmBoundaryRing = extractPolygonOuterRing(boundary);
+      const cats = collectThemeCategories(poiData.features);
+      buildLegend(cats);
+      buildStats(poiData.features);
+      buildRoutePoiIndex(poiData.features);
+      setTimeout(window.buildPoiIndex, 100);
+      refreshPoiLayer();
+      buildPopulationHeatLayer();
+      const b = boundaryLayer.getBounds();
+      if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
+      document.getElementById('status').textContent = '✅ Tourism access map loaded successfully';
+    }).catch((err) => {
+      document.getElementById('status').textContent =
+        '⚠️ Error: ' + err.message + '. (Make sure to use a local server)';
+      console.error('Detailed error:', err);
+    });
+    }
+
+    window.addEventListener('tsushima-enter', function () {
+      document.body.classList.add('tsushima-ready');
+      bootstrapMapApp();
+    }, { once: true });
+
+    window.addEventListener('tsushima-curtain-done', function () {
+      requestAnimationFrame(function () {
+        if (map) map.invalidateSize(true);
+        setTimeout(function () { if (map) map.invalidateSize(true); }, 350);
+      });
+    });
+
+    function startMapPreload() {
+      if (!document.body.classList.contains('tsushima-ready')) {
+        window.dispatchEvent(new CustomEvent('tsushima-enter'));
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(startMapPreload, 200);
+      });
+    } else {
+      setTimeout(startMapPreload, 200);
+    }
+
+    // â”€â”€ WEATHER & TIME WIDGET â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    (function () {
+      // Tsushima coordinates (Izuhara)
+      const LAT = 34.2005, LON = 129.2878;
+      // JST = UTC+9
+      const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+      const WMO_CODE = {
+        0:  { emoji: '☀️',  desc: 'Clear sky' },
+        1:  { emoji: '🌤️',  desc: 'Mainly clear' },
+        2:  { emoji: '⛅',  desc: 'Partly cloudy' },
+        3:  { emoji: '☁️',  desc: 'Overcast' },
+        45:  { emoji: '🌫️',  desc: 'Foggy' },
+        48:  { emoji: '🌫️',  desc: 'Icy fog' },
+        51:  { emoji: '🌦️',  desc: 'Light drizzle' },
+        53:  { emoji: '🌦️',  desc: 'Drizzle' },
+        55:  { emoji: '🌧️',  desc: 'Heavy drizzle' },
+        61:  { emoji: '🌧️',  desc: 'Slight rain' },
+        63:  { emoji: '🌧️',  desc: 'Rain' },
+        65:  { emoji: '🌧️',  desc: 'Heavy rain' },
+        71:  { emoji: '🌨️',  desc: 'Slight snow' },
+        73:  { emoji: '❄️',  desc: 'Snow' },
+        75:  { emoji: '❄️',  desc: 'Heavy snow' },
+        77:  { emoji: '🌨️',  desc: 'Snow grains' },
+        80:  { emoji: '🌦️',  desc: 'Slight showers' },
+        81:  { emoji: '🌧️',  desc: 'Showers' },
+        82:  { emoji: '🌧️',  desc: 'Heavy showers' },
+        85:  { emoji: '🌨️',  desc: 'Snow showers' },
+        86:  { emoji: '❄️',  desc: 'Heavy snow showers' },
+        95:  { emoji: '⛈️',  desc: 'Thunderstorm' },
+        96:  { emoji: '⛈️',  desc: 'Thunderstorm + hail' },
+        99:  { emoji: '⛈️',  desc: 'Severe thunderstorm' },
+      };
+
+      function getWMO(code) {
+        return WMO_CODE[code] || { emoji: '🌡️', desc: 'Unknown' };
+      }
+
+      // Clock tick in JST
+      function tickClock() {
+        const now = new Date(Date.now() + JST_OFFSET_MS);
+        // Use UTC methods so we read the offset-adjusted time
+        const h = now.getUTCHours();
+        const m = String(now.getUTCMinutes()).padStart(2, '0');
+        const s = String(now.getUTCSeconds()).padStart(2, '0');
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 || 12;
+        const timeStr = `${String(h12).padStart(2, '0')}:${m}`;
+        const miniStr = `${String(h12).padStart(2, '0')}:${m}:${s}`;
+
+        const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const day = days[now.getUTCDay()];
+        const mon = months[now.getUTCMonth()];
+        const date = now.getUTCDate();
+        const year = now.getUTCFullYear();
+
+        const timeEl = document.getElementById('ww-time');
+        const ampmEl = document.getElementById('ww-ampm');
+        const dateEl = document.getElementById('ww-date');
+        const miniTimeEl = document.getElementById('ww-mini-time');
+
+        if (timeEl) timeEl.textContent = timeStr;
+        if (ampmEl) ampmEl.textContent = ampm;
+        if (dateEl) dateEl.textContent = `${day}, ${mon} ${date} ${year} · JST`;
+        if (miniTimeEl) miniTimeEl.textContent = miniStr;
+      }
+
+      // Fetch weather from Open-Meteo (no API key required)
+      async function fetchWeather() {
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+            `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,visibility,weather_code` +
+            `&wind_speed_unit=kmh&timezone=Asia%2FTokyo`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          const c = data.current;
+
+          const wmo = getWMO(c.weather_code);
+          const temp = Math.round(c.temperature_2m);
+          const feels = Math.round(c.apparent_temperature);
+          const humidity = Math.round(c.relative_humidity_2m);
+          const wind = Math.round(c.wind_speed_10m);
+          const vis = c.visibility != null ? (c.visibility / 1000).toFixed(1) : '--';
+
+          // Update full view
+          document.getElementById('ww-emoji').textContent = wmo.emoji;
+          document.getElementById('ww-temp').textContent = `${temp}°C`;
+          document.getElementById('ww-desc').textContent = wmo.desc;
+          document.getElementById('ww-feels').textContent = `${feels}°C`;
+          document.getElementById('ww-humidity').textContent = `${humidity}%`;
+          document.getElementById('ww-wind').textContent = `${wind} km/h`;
+          document.getElementById('ww-vis').textContent = `${vis} km`;
+          // Update mini view
+          document.getElementById('ww-mini-emoji').textContent = wmo.emoji;
+          document.getElementById('ww-mini-temp').textContent = `${temp}°C`;
+
+          // Hide loading, show content
+          document.getElementById('ww-loading').style.display = 'none';
+          document.getElementById('ww-content').style.display = 'block';
+        } catch (e) {
+          const loadEl = document.getElementById('ww-loading');
+          if (loadEl) {
+            loadEl.style.animation = 'none';
+            loadEl.textContent = '⚠ Could not load weather';
+          }
+          console.warn('Weather fetch failed:', e);
+        }
+      }
+
+      // Minimize toggle
+      document.getElementById('weather-widget-minimize').addEventListener('click', function () {
+        const widget = document.getElementById('weather-widget');
+        const isMin = widget.classList.toggle('minimized');
+        this.textContent = isMin ? 'â–²' : 'â”€';
+        this.title = isMin ? 'Expand' : 'Minimize';
+      });
+
+      // Start clock immediately, then every second
+      tickClock();
+      setInterval(tickClock, 1000);
+
+      // Fetch weather now and refresh every 10 minutes
+      fetchWeather();
+      setInterval(fetchWeather, 10 * 60 * 1000);
+    })();
+
+  </script>
+
+  <!-- Local MP3 music player -->
+  <script>
+  // â”€â”€ GHOST OF TSUSHIMA MUSIC PLAYER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  (function () {
+    return; // Disabled: the player now uses the local MP3 script below.
+    const PLAYLIST_ID = 'OLAK5uy_nTjNoPJLGVAIqF4dpkN1JC_-V5CvloOew';
+    // Ghost of Tsushima OST track list requested for the WebGIS player.
+    const OST_TRACKS = [
+      { time: '00:00:00', start: 0, title: 'The Way of the Ghost' },
+      { time: '00:04:14', start: 254, title: 'Jin Sakai' },
+      { time: '00:07:06', start: 426, title: 'Komoda Beach' },
+      { time: '00:10:38', start: 638, title: 'The Way of the Samurai' },
+      { time: '00:13:58', start: 838, title: 'Lord Shimura' },
+      { time: '00:16:13', start: 973, title: 'No Mercy' },
+      { time: '00:20:24', start: 1224, title: 'Lady Masako' },
+      { time: '00:24:25', start: 1465, title: 'A Reckoning in Blood' },
+      { time: '00:29:01', start: 1741, title: 'The Last of Clan Adachi' },
+      { time: '00:32:14', start: 1934, title: 'Heart of the Jito' },
+      { time: '00:36:29', start: 2189, title: 'The Tale of Sensei Ishikawa' },
+      { time: '00:41:05', start: 2465, title: 'Forgotten Song' },
+      { time: '00:43:17', start: 2597, title: 'Khotun Khan' },
+      { time: '00:47:18', start: 2838, title: 'Honour to Ash' },
+      { time: '00:49:52', start: 2992, title: 'The Fate of Tsushima' },
+      { time: '00:53:08', start: 3188, title: 'Sacrifice of Tradition' },
+      { time: '00:57:37', start: 3457, title: 'The Way Of The Ghost (feat. Clare Uchima)' },
+      { time: '01:03:39', start: 3819, title: 'Tsushima Suite: I. Seion' },
+      { time: '01:13:07', start: 4387, title: 'Tsushima Suite: II. Shurai' },
+      { time: '01:22:02', start: 4922, title: 'Tsushima Suite: III. Bushido' },
+      { time: '01:32:20', start: 5540, title: 'Tsushima Suite: IV. Kodoku' },
+      { time: '01:42:10', start: 6130, title: 'Tsushima Suite: V. Seiiki' },
+    ];
+    const FALLBACK_TITLES = OST_TRACKS.map((track) => track.title);
+    const TOTAL = FALLBACK_TITLES.length;
+
+    let ytPlayer = null;
+    let playlistIds = []; // filled after player ready
+    let currentIdx = 0;
+    let isPlaying = false;
+    let isMuted = false;
+    let isPlayerReady = false;
+    let pendingPlay = false;
+    let progressTimer = null;
+    let isSeeking = false;
+
+    // DOM refs
+    const elPlayer      = document.getElementById('music-player');
+    const elArtImg      = document.getElementById('mp-art-img');
+    const elMiniArtImg  = document.getElementById('mp-mini-art');
+    const elName        = document.getElementById('mp-track-name');
+    const elIndex       = document.getElementById('mp-track-index');
+    const elWave        = document.getElementById('mp-wave');
+    const elSeek        = document.getElementById('mp-seek');
+    const elTimeCur     = document.getElementById('mp-time-cur');
+    const elTimeDur     = document.getElementById('mp-time-dur');
+    const elPlayIcon    = document.getElementById('mp-play-icon');
+    const elMiniPlayIcon = document.getElementById('mp-mini-play-icon');
+    const elMiniTitle   = document.getElementById('mp-mini-title');
+    const elVol         = document.getElementById('mp-vol');
+    const elVolIcon     = document.getElementById('mp-vol-icon');
+    const elTracklist   = document.getElementById('mp-tracklist');
+    const elTlToggle    = document.getElementById('mp-tracklist-toggle');
+
+    const SVG_PLAY  = '<path d="M8 5v14l11-7z"/>';
+    const SVG_PAUSE = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+    function fmtTime(s) {
+      if (!isFinite(s) || s < 0) return '0:00';
+      return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    }
+
+    function thumbUrl(videoId) {
+      return 'https://img.youtube.com/vi/' + videoId + '/mqdefault.jpg';
+    }
+
+    function updateAlbumArt(videoId) {
+      if (!videoId) return;
+      const url = thumbUrl(videoId);
+      if (elArtImg) elArtImg.src = url;
+      if (elMiniArtImg) elMiniArtImg.src = url;
+    }
+
+    function setPlayerMessage(message) {
+      if (elName) elName.textContent = message;
+      if (elMiniTitle) elMiniTitle.textContent = message;
+    }
+
+    function getTitle(idx) {
+      return FALLBACK_TITLES[idx] || ('Track ' + (idx + 1));
+    }
+
+    function trackIndexFromTime(seconds) {
+      let idx = 0;
+      for (let i = 0; i < OST_TRACKS.length; i++) {
+        if (seconds >= OST_TRACKS[i].start) idx = i;
+        else break;
+      }
+      return idx;
+    }
+
+    function currentTrackIndex() {
+      if (!ytPlayer) return currentIdx || 0;
+      try {
+        const playlistIdx = ytPlayer.getPlaylistIndex();
+        if (playlistIds.length > 1 && playlistIdx >= 0) return Math.min(playlistIdx, TOTAL - 1);
+      } catch(e) {}
+      try {
+        return trackIndexFromTime(ytPlayer.getCurrentTime() || 0);
+      } catch(e) {}
+      return currentIdx || 0;
+    }
+
+    function updateTrackUI() {
+      const idx = currentTrackIndex();
+      currentIdx = idx;
+      const title = getTitle(idx);
+      elName.textContent = title;
+      elMiniTitle.textContent = title;
+      elIndex.textContent = (OST_TRACKS[idx] ? OST_TRACKS[idx].time + ' · ' : '') + 'Track ' + (idx + 1) + ' / ' + TOTAL;
+      // Album art
+      let vid = '';
+      try { vid = ytPlayer ? (ytPlayer.getVideoData().video_id || playlistIds[idx] || '') : playlistIds[idx] || ''; } catch(e) {}
+      updateAlbumArt(vid || 'KoOpFGuq2Kk');
+      updateTrackListActive(idx);
+    }
+
+    function buildTrackList() {
+      elTracklist.innerHTML = '';
+      const count = TOTAL;
+      for (let i = 0; i < count; i++) {
+        const track = OST_TRACKS[i];
+        const row = document.createElement('div');
+        row.className = 'mp-track-item' + (i === 0 ? ' mp-active' : '');
+        row.dataset.idx = i;
+        row.innerHTML =
+          '<span class="mp-track-num">' + (track ? track.time : (i + 1)) + '</span>' +
+          '<span class="mp-track-title">' + (track ? track.title : ('Track ' + (i+1))) + '</span>';
+        row.addEventListener('click', () => {
+          playSelectedTrack(i);
+        });
+        elTracklist.appendChild(row);
+      }
+    }
+
+    function updateTrackListActive(idx) {
+      document.querySelectorAll('.mp-track-item').forEach((el, i) => {
+        el.classList.toggle('mp-active', i === idx);
+        if (i === idx) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+
+    function setPlayingState(playing) {
+      isPlaying = playing;
+      elPlayIcon.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
+      elMiniPlayIcon.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
+      elWave.classList.toggle('playing', playing);
+      const ring = document.getElementById('mp-art-ring');
+      if (ring) ring.classList.toggle('spinning', playing);
+      if (elMiniArtImg) elMiniArtImg.style.animation = playing ? 'mp-spin 4s linear infinite' : 'none';
+      clearInterval(progressTimer);
+      if (playing) progressTimer = setInterval(updateProgress, 500);
+    }
+
+    function updateProgress() {
+      if (!ytPlayer || isSeeking) return;
+      try {
+        const cur = ytPlayer.getCurrentTime() || 0;
+        const dur = ytPlayer.getDuration() || 0;
+        elTimeCur.textContent = fmtTime(cur);
+        elTimeDur.textContent = fmtTime(dur);
+        if (dur > 0) elSeek.value = (cur / dur) * 100;
+        const idx = currentTrackIndex();
+        if (idx !== currentIdx) updateTrackUI();
+      } catch(e) {}
+    }
+
+    function cueAlbumIfNeeded() {
+      if (!ytPlayer || !isPlayerReady || playlistIds.length > 0) return;
+      try {
+        ytPlayer.cuePlaylist({
+          listType: 'playlist',
+          list: PLAYLIST_ID,
+          index: currentIdx || 0,
+          startSeconds: OST_TRACKS[currentIdx] ? OST_TRACKS[currentIdx].start : 0,
+        });
+      } catch(e) {}
+    }
+
+    function playSelectedTrack(idx = currentIdx || 0) {
+      pendingPlay = true;
+      if (!ytPlayer || !isPlayerReady) {
+        setPlayerMessage('Loading YouTube player...');
+        return;
+      }
+      try {
+        currentIdx = Math.max(0, Math.min(idx, TOTAL - 1));
+        if (isMuted) ytPlayer.unMute();
+        ytPlayer.setVolume(parseInt(elVol.value, 10) || 70);
+        if (playlistIds.length > 1 && currentIdx < playlistIds.length) {
+          ytPlayer.playVideoAt(currentIdx);
+        } else {
+          cueAlbumIfNeeded();
+          if (OST_TRACKS[currentIdx]) ytPlayer.seekTo(OST_TRACKS[currentIdx].start, true);
+          ytPlayer.playVideo();
+        }
+        pendingPlay = false;
+        updateTrackUI();
+      } catch(e) {
+        setPlayerMessage('Click play again');
+        console.warn('YouTube playback failed:', e);
+      }
+    }
+
+    // â”€â”€ YouTube IFrame API ready â”€â”€
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new YT.Player('mp-yt', {
+        height: '200', width: '200',
+        videoId: 'KoOpFGuq2Kk',
+        playerVars: {
+          listType: 'playlist',
+          list: PLAYLIST_ID,
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          enablejsapi: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: function (e) {
+            isPlayerReady = true;
+            e.target.setVolume(parseInt(elVol.value, 10));
+            // Get playlist IDs once loaded
+            try {
+              playlistIds = e.target.getPlaylist() || [];
+            } catch(err) { playlistIds = []; }
+            cueAlbumIfNeeded();
+            buildTrackList();
+            updateTrackUI();
+            if (pendingPlay) playSelectedTrack(currentIdx || 0);
+          },
+          onStateChange: function (e) {
+            if (e.data === YT.PlayerState.PLAYING) {
+              pendingPlay = false;
+              setPlayingState(true);
+              updateTrackUI(); // update title/art on each state change
+            } else if (e.data === YT.PlayerState.PAUSED) {
+              setPlayingState(false);
+            } else if (e.data === YT.PlayerState.ENDED) {
+              // playlist auto-advances; just update UI
+              setPlayingState(false);
+            }
+          },
+          onError: function (e) {
+            setPlayingState(false);
+            setPlayerMessage('YouTube audio unavailable');
+            console.warn('YouTube player error:', e.data);
+          },
+        },
+      });
+    };
+
+    setTimeout(() => {
+      if (!ytPlayer || !isPlayerReady) setPlayerMessage('Click play after YouTube loads');
+    }, 5000);
+
+    // â”€â”€ Controls â”€â”€
+    document.getElementById('mp-btn-play').addEventListener('click', () => {
+      try { isPlaying ? ytPlayer.pauseVideo() : playSelectedTrack(currentIdx || 0); } catch(e) {}
+    });
+    document.getElementById('mp-mini-play').addEventListener('click', () => {
+      try { isPlaying ? ytPlayer.pauseVideo() : playSelectedTrack(currentIdx || 0); } catch(e) {}
+    });
+    document.getElementById('mp-btn-prev').addEventListener('click', () => {
+      try { playSelectedTrack(Math.max(0, (currentIdx || 0) - 1)); } catch(e) {}
+    });
+    document.getElementById('mp-btn-next').addEventListener('click', () => {
+      try { playSelectedTrack(Math.min(TOTAL - 1, (currentIdx || 0) + 1)); } catch(e) {}
+    });
+    document.getElementById('mp-btn-rw').addEventListener('click', () => {
+      try { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 10), true); } catch(e) {}
+    });
+    document.getElementById('mp-btn-ff').addEventListener('click', () => {
+      try { ytPlayer.seekTo(ytPlayer.getCurrentTime() + 10, true); } catch(e) {}
+    });
+
+    // Seek bar
+    elSeek.addEventListener('mousedown', () => { isSeeking = true; });
+    elSeek.addEventListener('touchstart', () => { isSeeking = true; }, { passive: true });
+    elSeek.addEventListener('input', () => {
+      try { elTimeCur.textContent = fmtTime((elSeek.value / 100) * (ytPlayer.getDuration() || 0)); } catch(e) {}
+    });
+    elSeek.addEventListener('change', () => {
+      try { ytPlayer.seekTo((elSeek.value / 100) * (ytPlayer.getDuration() || 0), true); } catch(e) {}
+      isSeeking = false;
+    });
+
+    // Volume
+    elVol.addEventListener('input', () => {
+      const v = parseInt(elVol.value, 10);
+      try { ytPlayer.setVolume(v); } catch(e) {}
+      elVolIcon.textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
+      isMuted = v === 0;
+    });
+    elVolIcon.addEventListener('click', () => {
+      isMuted = !isMuted;
+      try {
+        if (isMuted) { ytPlayer.mute(); elVolIcon.textContent = '🔇'; }
+        else { ytPlayer.unMute(); elVolIcon.textContent = parseInt(elVol.value) < 50 ? '🔉' : '🔊'; }
+      } catch(e) {}
+    });
+
+    // Track list toggle
+    elTlToggle.addEventListener('click', () => {
+      elTlToggle.classList.toggle('open');
+      elTracklist.classList.toggle('open');
+    });
+
+    // Minimize
+    document.getElementById('mp-btn-minimize').addEventListener('click', function () {
+      const isMin = elPlayer.classList.toggle('mp-minimized');
+      this.textContent = isMin ? 'â–²' : 'â”€';
+      this.title = isMin ? 'Expand' : 'Minimize';
+    });
+
+    // Expand (from mini view)
+    document.getElementById('mp-mini-expand').addEventListener('click', function () {
+      elPlayer.classList.remove('mp-minimized');
+      document.getElementById('mp-btn-minimize').textContent = 'â”€';
+      document.getElementById('mp-btn-minimize').title = 'Minimize';
+    });
+
+    // Build initial tracklist with fallback titles
+    buildTrackList();
+
+  })();
+  </script>
+
+  <script>
+  (function () {
+    const audio = document.getElementById('mp-audio');
+    if (!audio) return;
+
+    const TRACK_TITLE = 'Jin Sakai';
+    const SVG_PLAY  = '<path d="M8 5v14l11-7z"/>';
+    const SVG_PAUSE = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+    const elArtImg       = document.getElementById('mp-art-img');
+    const elMiniArtImg   = document.getElementById('mp-mini-art');
+    const elName         = document.getElementById('mp-track-name');
+    const elIndex        = document.getElementById('mp-track-index');
+    const elWave         = document.getElementById('mp-wave');
+    const elSeek         = document.getElementById('mp-seek');
+    const elTimeCur      = document.getElementById('mp-time-cur');
+    const elTimeDur      = document.getElementById('mp-time-dur');
+    const elPlayIcon     = document.getElementById('mp-play-icon');
+    const elMiniPlayIcon = document.getElementById('mp-mini-play-icon');
+    const elMiniTitle    = document.getElementById('mp-mini-title');
+    const elVol          = document.getElementById('mp-vol');
+    const elVolIcon      = document.getElementById('mp-vol-icon');
+    const elTracklist    = document.getElementById('mp-tracklist');
+    const elTlToggle     = document.getElementById('mp-tracklist-toggle');
+    const elPlayer       = document.getElementById('music-player');
+
+    let isSeeking = false;
+
+    function fmtTime(s) {
+      if (!isFinite(s) || s < 0) return '0:00';
+      return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    }
+
+    function setPlayingState(playing) {
+      if (elPlayIcon) elPlayIcon.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
+      if (elMiniPlayIcon) elMiniPlayIcon.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
+      if (elWave) elWave.classList.toggle('playing', playing);
+      const ring = document.getElementById('mp-art-ring');
+      if (ring) ring.classList.toggle('spinning', playing);
+      if (elMiniArtImg) elMiniArtImg.style.animation = playing ? 'mp-spin 4s linear infinite' : 'none';
+    }
+
+    function updateProgress() {
+      const cur = audio.currentTime || 0;
+      const dur = audio.duration || 0;
+      if (elTimeCur) elTimeCur.textContent = fmtTime(cur);
+      if (elTimeDur) elTimeDur.textContent = fmtTime(dur);
+      if (elSeek && dur > 0 && !isSeeking) elSeek.value = (cur / dur) * 100;
+    }
+
+    function playAudio() {
+      audio.play().catch(function () {
+        if (elName) elName.textContent = 'Click play again';
+      });
+    }
+
+    function resetToTrackStart(shouldPlay) {
+      audio.currentTime = 0;
+      updateProgress();
+      if (shouldPlay) playAudio();
+    }
+
+    if (elName) elName.textContent = TRACK_TITLE;
+    if (elMiniTitle) elMiniTitle.textContent = TRACK_TITLE;
+    if (elIndex) elIndex.textContent = 'Track 1 / 1';
+    if (elArtImg) elArtImg.alt = TRACK_TITLE;
+    if (elMiniArtImg) elMiniArtImg.alt = TRACK_TITLE;
+    audio.volume = (parseInt(elVol && elVol.value, 10) || 70) / 100;
+
+    if (elTracklist) {
+      elTracklist.innerHTML =
+        '<div class="mp-track-item mp-active" data-idx="0">' +
+          '<span class="mp-track-num">1</span>' +
+          '<span class="mp-track-title">' + TRACK_TITLE + '</span>' +
+        '</div>';
+      const item = elTracklist.querySelector('.mp-track-item');
+      if (item) item.addEventListener('click', function () { resetToTrackStart(true); });
+    }
+
+    audio.addEventListener('loadedmetadata', updateProgress);
+    audio.addEventListener('timeupdate', updateProgress);
+    audio.addEventListener('play', function () {
+      if (elName) elName.textContent = TRACK_TITLE;
+      setPlayingState(true);
+    });
+    audio.addEventListener('pause', function () { setPlayingState(false); });
+    audio.addEventListener('ended', function () {
+      setPlayingState(false);
+      resetToTrackStart(false);
+    });
+    audio.addEventListener('error', function () {
+      if (elName) elName.textContent = 'MP3 not found';
+      if (elMiniTitle) elMiniTitle.textContent = 'MP3 not found';
+    });
+
+    document.getElementById('mp-btn-play').addEventListener('click', function () {
+      audio.paused ? playAudio() : audio.pause();
+    });
+    document.getElementById('mp-mini-play').addEventListener('click', function () {
+      audio.paused ? playAudio() : audio.pause();
+    });
+    document.getElementById('mp-btn-prev').addEventListener('click', function () {
+      resetToTrackStart(!audio.paused);
+    });
+    document.getElementById('mp-btn-next').addEventListener('click', function () {
+      resetToTrackStart(!audio.paused);
+    });
+    document.getElementById('mp-btn-rw').addEventListener('click', function () {
+      audio.currentTime = Math.max(0, (audio.currentTime || 0) - 10);
+      updateProgress();
+    });
+    document.getElementById('mp-btn-ff').addEventListener('click', function () {
+      const dur = audio.duration || Infinity;
+      audio.currentTime = Math.min(dur, (audio.currentTime || 0) + 10);
+      updateProgress();
+    });
+
+    elSeek.addEventListener('mousedown', function () { isSeeking = true; });
+    elSeek.addEventListener('touchstart', function () { isSeeking = true; }, { passive: true });
+    elSeek.addEventListener('input', function () {
+      const dur = audio.duration || 0;
+      if (elTimeCur) elTimeCur.textContent = fmtTime((elSeek.value / 100) * dur);
+    });
+    elSeek.addEventListener('change', function () {
+      const dur = audio.duration || 0;
+      if (dur > 0) audio.currentTime = (elSeek.value / 100) * dur;
+      isSeeking = false;
+      updateProgress();
+    });
+
+    elVol.addEventListener('input', function () {
+      const v = parseInt(elVol.value, 10);
+      audio.volume = v / 100;
+      audio.muted = v === 0;
+      if (elVolIcon) elVolIcon.textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
+    });
+    elVolIcon.addEventListener('click', function () {
+      audio.muted = !audio.muted;
+      if (elVolIcon) elVolIcon.textContent = audio.muted ? '🔇' : (parseInt(elVol.value, 10) < 50 ? '🔉' : '🔊');
+    });
+
+    elTlToggle.addEventListener('click', function () {
+      elTlToggle.classList.toggle('open');
+      elTracklist.classList.toggle('open');
+    });
+
+    document.getElementById('mp-btn-minimize').addEventListener('click', function () {
+      const isMin = elPlayer.classList.toggle('mp-minimized');
+      this.textContent = isMin ? 'â–²' : 'â”€';
+      this.title = isMin ? 'Expand' : 'Minimize';
+    });
+
+    document.getElementById('mp-mini-expand').addEventListener('click', function () {
+      elPlayer.classList.remove('mp-minimized');
+      document.getElementById('mp-btn-minimize').textContent = 'â”€';
+      document.getElementById('mp-btn-minimize').title = 'Minimize';
+    });
+
+    updateProgress();
+  })();
+  </script>
+
+  <!-- Loading Screen Logic -->
+  <script>
+  (function () {
+    const lsCurtain = document.getElementById('ls-curtain');
+    const petalsLayer = document.getElementById('ls-petals-layer');
+    const sakuraTransition = document.getElementById('ls-sakura-transition');
+    const sakuraCanvas = document.getElementById('ls-sakura-canvas');
+    const LS_SAKURA_MS = 2400;
+    const LS_SAKURA_FADE_MS = 450;
+
+    function freezeLoadingFx() {
+      if (!lsCurtain) return;
+      lsCurtain.classList.add('ls-frozen', 'ls-falling');
+      const drift = ((Math.random() - 0.5) * 24).toFixed(0) + 'px';
+      lsCurtain.style.setProperty('--fall-drift', drift);
+      const inner = lsCurtain.querySelector('.ls-inner');
+      const petals = document.getElementById('ls-petals-layer');
+      if (inner) inner.style.setProperty('--fall-drift', drift);
+      if (petals) petals.style.setProperty('--fall-drift', drift);
+      const content = lsCurtain.querySelector('.ls-content');
+      if (content) {
+        const items = content.children;
+        for (let i = 0; i < items.length; i++) {
+          const el = items[i];
+          el.style.setProperty('--fall-drift', ((Math.random() - 0.5) * 70).toFixed(0) + 'px');
+          el.style.setProperty('--fall-rot', ((Math.random() - 0.5) * 16).toFixed(1) + 'deg');
+          el.style.animationDelay = (i * 0.055) + 's';
+        }
+      }
+    }
+
+    function playSakuraTransition() {
+      freezeLoadingFx();
+      sakuraTransition.classList.add('ls-sakura-active');
+      const ctx = sakuraCanvas.getContext('2d');
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      sakuraCanvas.width = W;
+      sakuraCanvas.height = H;
+
+      const petals = [];
+      const colors = ['#f8b4c4', '#e8899e', '#d4607a', '#ffc0cb', '#f5a3b8'];
+
+      function spawnPetal(yOverride) {
+        const size = 6 + Math.random() * 16;
+        petals.push({
+          x: Math.random() * (W + 80) - 40,
+          y: yOverride != null ? yOverride : -size - Math.random() * H * 0.4,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 2.2 + Math.random() * 3.8,
+          rot: Math.random() * Math.PI * 2,
+          rotSpd: (Math.random() - 0.5) * 0.06,
+          size: size,
+          alpha: 0.35 + Math.random() * 0.55,
+          phase: Math.random() * Math.PI * 2,
+          color: colors[(Math.random() * colors.length) | 0],
+        });
+      }
+
+      for (let i = 0; i < 95; i++) spawnPetal(Math.random() * H);
+
+      function drawPetal(p) {
+        const s = p.size;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        for (let i = 0; i < 5; i++) {
+          ctx.save();
+          ctx.rotate((i * Math.PI * 2) / 5);
+          ctx.beginPath();
+          ctx.ellipse(0, -s * 0.55, s * 0.42, s * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#ffe08a';
+        ctx.globalAlpha = p.alpha * 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const t0 = performance.now();
+      return new Promise(function (resolve) {
+        function frame(now) {
+          const elapsed = now - t0;
+          const t = Math.min(1, elapsed / LS_SAKURA_MS);
+          W = sakuraCanvas.width;
+          H = sakuraCanvas.height;
+
+          ctx.clearRect(0, 0, W, H);
+
+          if (t < 0.72 && petals.length < 160 && Math.random() < 0.55) spawnPetal();
+          const fallMul = 1 + t * 1.8;
+          for (let i = petals.length - 1; i >= 0; i--) {
+            const p = petals[i];
+            p.y += p.vy * fallMul;
+            p.x += p.vx + Math.sin(elapsed * 0.0025 + p.phase) * 0.9;
+            p.rot += p.rotSpd;
+            if (t > 0.55) p.alpha *= 0.992;
+            drawPetal(p);
+            if (p.y > H + 40 || p.alpha < 0.04) petals.splice(i, 1);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            sakuraTransition.classList.add('ls-sakura-fade');
+            setTimeout(resolve, LS_SAKURA_FADE_MS);
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    // 1. Spawn stars
+    (function spawnStars() {
+      const c = document.getElementById('ls-stars');
+      for (let i = 0; i < 50; i++) {
+        const s = document.createElement('div');
+        s.className = 'ls-star';
+        s.style.left   = (Math.random() * 100) + '%';
+        s.style.top    = (Math.random() * 72)  + '%';
+        s.style.width  = s.style.height = (1 + Math.random() * 2.2) + 'px';
+        s.style.animationDelay    = (Math.random() * 4) + 's';
+        s.style.animationDuration = (2 + Math.random() * 3) + 's';
+        c.appendChild(s);
+      }
+    })();
+
+    // 3. Spawn sakura petals (full viewport fall)
+    (function spawnPetals() {
+      const PETAL = String.fromCodePoint(0x1F338);
+      if (!petalsLayer) return;
+      for (let i = 0; i < 32; i++) {
+        const p = document.createElement('div');
+        p.className = 'ls-petal';
+        p.textContent = PETAL;
+        p.style.setProperty('--petal-x', (Math.random() * 100) + 'vw');
+        p.style.setProperty('--petal-size', (9 + Math.random() * 16) + 'px');
+        p.style.setProperty('--petal-opacity', (0.28 + Math.random() * 0.52).toFixed(2));
+        p.style.setProperty('--petal-drift', ((Math.random() - 0.5) * 90).toFixed(0) + 'px');
+        const dur = 10 + Math.random() * 11;
+        const progress = Math.random();
+        p.style.setProperty('--petal-dur', dur.toFixed(2) + 's');
+        p.style.setProperty('--petal-delay', (-progress * dur).toFixed(2) + 's');
+        petalsLayer.appendChild(p);
+      }
+    })();
+
+    // 4. Button click â†’ sakura canvas shower, then reveal map
+    let entering = false;
+    function ensureMapPreload() {
+      if (!document.body.classList.contains('tsushima-ready')) {
+        window.dispatchEvent(new CustomEvent('tsushima-enter'));
+      }
+    }
+
+    function onEnterClick() {
+      if (entering) return;
+      entering = true;
+      const btn = document.getElementById('ls-enter-btn');
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+      ensureMapPreload();
+      playSakuraTransition().then(function () {
+        sakuraTransition.classList.remove('ls-sakura-active', 'ls-sakura-fade');
+        if (lsCurtain) lsCurtain.remove();
+        if (sakuraTransition) sakuraTransition.remove();
+        document.body.classList.add('tsushima-interactive');
+        window.dispatchEvent(new CustomEvent('tsushima-curtain-done'));
+      });
+    }
+    document.getElementById('ls-enter-btn').addEventListener('click', onEnterClick);
+
+  })();
+  </script>
+</body>
+</html>
